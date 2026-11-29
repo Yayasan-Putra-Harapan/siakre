@@ -1,0 +1,548 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font-serif: 'Cormorant Garamond', Georgia, Cambria, 'Times New Roman', Times, serif;
+    --color-brand-cyan: #00a2e9;
+    --color-brand-azure: #0284c7;
+    --color-brand-navy: #0b2545;
+    --color-brand-deep: #081d36;
+    --color-brand-ice: #f0f8ff;
+    --color-paper-bg: #faf8f5;
+    --color-paper-card: #ffffff;
+    --color-paper-border: #e8e4dc;
+}
+
+:root {
+    --brand-primary: #00a2e9;
+    --brand-secondary: #0b2545;
+    --brand-dark: #081d36;
+    --brand-light: #f0f8ff;
+    --paper-bg: #faf8f5;
+    --paper-card: #ffffff;
+    --paper-border: #e8e4dc;
+    --paper-border-dark: #d8d2c7;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: var(--font-sans);
+    background-color: #faf8f5;
+    background-image: 
+        radial-gradient(at 0% 0%, rgba(0, 162, 233, 0.04) 0px, transparent 40%),
+        radial-gradient(at 100% 0%, rgba(11, 37, 69, 0.04) 0px, transparent 45%),
+        radial-gradient(at 50% 100%, rgba(200, 109, 81, 0.02) 0px, transparent 40%);
+    background-attachment: fixed;
+    color: #1a202c;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+}
+
+/* Thunderbird Clean Operator Surfaces */
+.operator-shell {
+    background-color: #fafafa;
+    background-image: none;
+}
+
+.operator-glass-nav {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background-color: rgba(255, 255, 255, 0.95);
+    border-bottom: 1px solid #eef0f3;
+    box-shadow: 0 2px 16px -4px rgba(15, 23, 42, 0.06);
+}
+
+.thunderbird-card {
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 1.25rem;
+    box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.03);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.thunderbird-card:hover {
+    border-color: #ffc1c1;
+    box-shadow: 0 8px 24px -6px rgba(255, 38, 38, 0.08);
+}
+
+.thunderbird-gradient-hero {
+    background: linear-gradient(135deg, #ff5959 0%, #ff2626 48%, #db0000 100%);
+    color: #ffffff;
+}
+
+/* Editorial Serif Utility */
+.font-editorial {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    letter-spacing: -0.015em;
+}
+
+/* Keyframe Animations (From Leopold's Spezialkräuter Organic Dynamics) */
+@keyframes floatSlow {
+    0%, 100% {
+        transform: translateY(0px) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-8px) rotate(0.6deg);
+    }
+}
+
+@keyframes floatReverse {
+    0%, 100% {
+        transform: translateY(0px) rotate(0deg);
+    }
+    50% {
+        transform: translateY(7px) rotate(-0.6deg);
+    }
+}
+
+@keyframes pulseGlow {
+    0%, 100% {
+        opacity: 0.35;
+        transform: scale(0.97);
+    }
+    50% {
+        opacity: 0.75;
+        transform: scale(1.03);
+    }
+}
+
+@keyframes shimmerSoft {
+    0% {
+        background-position: -200% 0;
+    }
+    100% {
+        background-position: 200% 0;
+    }
+}
+
+@keyframes floatBreath {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    33% {
+        transform: translate3d(0, -9px, 0) rotate(0.9deg);
+    }
+    66% {
+        transform: translate3d(0, 4px, 0) rotate(-0.6deg);
+    }
+}
+
+@keyframes orbitSlow {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes orbitReverse {
+    0% {
+        transform: rotate(360deg);
+    }
+    100% {
+        transform: rotate(0deg);
+    }
+}
+
+@keyframes marqueeScroll {
+    0% {
+        transform: translate3d(0, 0, 0);
+    }
+    100% {
+        transform: translate3d(-50%, 0, 0);
+    }
+}
+
+@keyframes dashFlow {
+    0% {
+        stroke-dashoffset: 32;
+    }
+    100% {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes ringBeacon {
+    0% {
+        transform: scale(0.92);
+        opacity: 0.75;
+    }
+    70% {
+        transform: scale(1.55);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(1.55);
+        opacity: 0;
+    }
+}
+
+@keyframes sheenSweep {
+    0% {
+        transform: translateX(-140%) skewX(-18deg);
+    }
+    45%, 100% {
+        transform: translateX(240%) skewX(-18deg);
+    }
+}
+
+@keyframes leafSway {
+    0%, 100% {
+        transform: rotate(-3deg) translateY(0px);
+    }
+    50% {
+        transform: rotate(3.5deg) translateY(-4px);
+    }
+}
+
+@keyframes progressStripFill {
+    0% {
+        transform: scaleX(0);
+    }
+    100% {
+        transform: scaleX(1);
+    }
+}
+
+.animate-float-slow {
+    animation: floatSlow 6s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+    animation: floatReverse 7s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+    animation: pulseGlow 4s ease-in-out infinite;
+}
+
+.animate-float-breath {
+    animation: floatBreath 7.5s ease-in-out infinite;
+}
+
+.animate-orbit-slow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: orbitSlow 34s linear infinite;
+}
+
+.animate-orbit-reverse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: orbitReverse 46s linear infinite;
+}
+
+.animate-leaf-sway {
+    transform-origin: bottom center;
+    animation: leafSway 6.5s ease-in-out infinite;
+}
+
+.animate-dash-flow {
+    stroke-dasharray: 5 5;
+    animation: dashFlow 1.6s linear infinite;
+}
+
+.animate-ring-beacon {
+    animation: ringBeacon 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.marquee-viewport {
+    overflow: hidden;
+    position: relative;
+    mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
+}
+
+.marquee-track {
+    display: flex;
+    width: max-content;
+    animation: marqueeScroll 36s linear infinite;
+    will-change: transform;
+}
+
+.marquee-viewport:hover .marquee-track {
+    animation-play-state: paused;
+}
+
+.btn-sheen {
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-sheen::after {
+    content: '';
+    position: absolute;
+    top: -20%;
+    left: 0;
+    width: 38%;
+    height: 140%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+    animation: sheenSweep 5.2s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.showcase-progress-fill {
+    transform-origin: left center;
+    animation: progressStripFill 5s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-float-slow,
+    .animate-float-reverse,
+    .animate-pulse-glow,
+    .animate-float-breath,
+    .animate-orbit-slow,
+    .animate-orbit-reverse,
+    .animate-leaf-sway,
+    .animate-dash-flow,
+    .animate-ring-beacon,
+    .marquee-track,
+    .btn-sheen::after {
+        animation: none !important;
+    }
+}
+
+/* Prevent horizontal overflow and element crushing */
+.safe-container {
+    width: 100%;
+    max-width: 1400px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Dynamic Glass Topbar with Warm Paper Translucency */
+.glass-header {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background-color: rgba(250, 248, 245, 0.92);
+    border-bottom: 1px solid rgba(232, 228, 220, 0.85);
+    box-shadow: 0 4px 20px -2px rgba(11, 37, 69, 0.03);
+}
+
+/* Clean, dynamic surface card (Editorial & Warm) */
+.modern-card {
+    background-color: #ffffff;
+    border: 1px solid #e8e4dc;
+    border-radius: 1rem;
+    box-shadow: 0 1px 3px 0 rgba(11, 37, 69, 0.02), 0 1px 2px -1px rgba(11, 37, 69, 0.02);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modern-card-hover:hover,
+.modern-card:hover {
+    border-color: #d8d2c7;
+    box-shadow: 0 8px 24px -4px rgba(11, 37, 69, 0.06), 0 2px 6px -2px rgba(11, 37, 69, 0.03);
+}
+
+/* Split Hero Showcase */
+.editorial-hero {
+    border: 1px solid #e8e4dc;
+    border-radius: 1.25rem;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 4px 24px -4px rgba(11, 37, 69, 0.05);
+}
+
+.hero-dark-side {
+    background-color: #0b2545;
+    background-image: radial-gradient(circle at top right, rgba(0, 162, 233, 0.15), transparent 60%);
+    color: #ffffff;
+}
+
+/* Interactive Navigation Pill */
+.nav-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #475569;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-pill:hover {
+    color: #0b2545;
+    background-color: #f1ede7;
+}
+
+.nav-pill.active {
+    color: #0b2545;
+    background-color: #e5ded5;
+}
+
+/* Horizontal Segmented Progress/Tab Slider (From Video 00:23-00:26) */
+.segmented-track {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem;
+    background-color: #f3efe9;
+    border: 1px solid #e5ded5;
+    border-radius: 0.625rem;
+}
+
+.segmented-item {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-radius: 0.375rem;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    color: #64748b;
+}
+
+.segmented-item:hover {
+    color: #0b2545;
+}
+
+.segmented-item.active {
+    background-color: #ffffff;
+    color: #0b2545;
+    box-shadow: 0 1px 3px rgba(11, 37, 69, 0.06);
+}
+
+/* Dynamic Interactive Slider Dash Lines (Replicating Video 00:23-00:26) */
+.slider-dash {
+    height: 3px;
+    border-radius: 9999px;
+    background-color: rgba(255, 255, 255, 0.2);
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.slider-dash.active {
+    background-color: #00a2e9;
+    box-shadow: 0 0 8px rgba(0, 162, 233, 0.6);
+}
+
+/* Dotted Leader Line (From Video 00:17 - Dotted List) */
+.dotted-leader-row {
+    display: flex;
+    align-items: baseline;
+    width: 100%;
+}
+
+.dotted-leader {
+    flex: 1;
+    border-bottom: 1.5px dotted #d1c9be;
+    margin: 0 0.5rem;
+    height: 0.75em;
+}
+
+/* Floating Back-to-Top Button (From Video 00:17-00:58) */
+.floating-top-btn {
+    position: fixed;
+    bottom: 1.75rem;
+    right: 1.75rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 9999px;
+    background-color: #0b2545;
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 4px 14px rgba(11, 37, 69, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 50;
+    cursor: pointer;
+}
+
+.floating-top-btn:hover {
+    background-color: #00a2e9;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 162, 233, 0.35);
+}
+
+/* Polished table styles */
+.data-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.data-table th {
+    padding: 0.75rem 1rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    background-color: #f7f4ef;
+    border-bottom: 1px solid #e8e4dc;
+}
+
+.data-table td {
+    padding: 0.875rem 1rem;
+    font-size: 0.8125rem;
+    border-bottom: 1px solid #f1ece5;
+    transition: background-color 0.15s ease;
+}
+
+.data-table tr:hover td {
+    background-color: rgba(247, 244, 239, 0.6);
+}
+
+/* Minimalist Accordion Item */
+.accordion-editorial {
+    border-bottom: 1px solid #e8e4dc;
+    transition: background-color 0.2s ease;
+}
+
+.accordion-editorial:hover {
+    background-color: rgba(247, 244, 239, 0.4);
+}
+
+/* Smooth Form Inputs */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+select,
+textarea {
+    border-color: #e2ddd5;
+    background-color: #ffffff;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+select:focus,
+textarea:focus {
+    border-color: #00a2e9;
+    box-shadow: 0 0 0 3px rgba(0, 162, 233, 0.12);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #faf8f5;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #d8d2c7;
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #b5ada0;
+}

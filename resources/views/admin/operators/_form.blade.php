@@ -1,0 +1,202 @@
+@php
+    $isEdit = isset($operator);
+@endphp
+
+<div class="space-y-6">
+    <!-- Jenjang Pendidikan / Unit Sekolah -->
+    <div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <label class="block text-xs font-semibold text-slate-700">
+                Pilih Unit Sekolah / Jenjang <span class="text-rose-500">*</span>
+            </label>
+            <span class="text-[11px] text-slate-500">
+                PAUD: <strong>TPA, PAUD, TK</strong> &bull; DASMEN: <strong>SD, SMP, SMA</strong>
+            </span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            @foreach ($jenjangOptions as $jenjang)
+                @php
+                    $scope = $jenjang->regulationScope();
+                @endphp
+                <label class="relative flex flex-col items-center justify-between p-3 rounded-xl border cursor-pointer transition text-center hover:bg-slate-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/40 has-[:checked]:ring-1 has-[:checked]:ring-blue-600 border-slate-200">
+                    <input type="radio"
+                           name="jenjang"
+                           value="{{ $jenjang->value }}"
+                           class="sr-only"
+                           @checked(old('jenjang', $isEdit ? $operator->jenjang?->value : null) === $jenjang->value)>
+                    <span class="px-1.5 py-0.2 rounded text-[9px] font-semibold uppercase border {{ $scope->badgeClasses() }}">
+                        {{ $scope->label() }}
+                    </span>
+                    <span class="font-bold text-sm text-slate-900 mt-1.5">{{ $jenjang->label() }}</span>
+                    <span class="text-[10px] text-slate-500 mt-0.5 line-clamp-1">{{ $jenjang->fullName() }}</span>
+                </label>
+            @endforeach
+        </div>
+        @error('jenjang')
+            <p class="text-xs text-rose-500 mt-1.5">{{ $message }}</p>
+        @enderror
+    </div>
+
+    <!-- Nama Lengkap & Email -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+            <label for="name" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Nama Lengkap Operator <span class="text-rose-500">*</span>
+            </label>
+            <input type="text"
+                   name="name"
+                   id="name"
+                   value="{{ old('name', $isEdit ? $operator->name : '') }}"
+                   required
+                   placeholder="Contoh: Budi Santoso, S.Pd"
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+            @error('name')
+                <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <div>
+            <label for="email" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Alamat Email Login <span class="text-rose-500">*</span>
+            </label>
+            <input type="email"
+                   name="email"
+                   id="email"
+                   value="{{ old('email', $isEdit ? $operator->email : '') }}"
+                   required
+                   placeholder="operator.sd@putraharapan.sch.id"
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+            @error('email')
+                <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
+            @enderror
+        </div>
+    </div>
+
+    <!-- Nama Sekolah & NPSN -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+            <label for="school_name" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Nama Satuan Pendidikan <span class="text-rose-500">*</span>
+            </label>
+            <input type="text"
+                   name="school_name"
+                   id="school_name"
+                   value="{{ old('school_name', $isEdit ? $operator->school_name : '') }}"
+                   required
+                   placeholder="Contoh: SD Putra Harapan"
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+            @error('school_name')
+                <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <div>
+            <label for="npsn" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                NPSN Sekolah
+            </label>
+            <input type="text"
+                   name="npsn"
+                   id="npsn"
+                   value="{{ old('npsn', $isEdit ? $operator->npsn : '') }}"
+                   placeholder="Contoh: 20201002"
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+            @error('npsn')
+                <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
+            @enderror
+        </div>
+    </div>
+
+    <!-- Kontak & ID Akun SISPENA -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+            <label for="phone" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Nomor Kontak / WhatsApp
+            </label>
+            <input type="text"
+                   name="phone"
+                   id="phone"
+                   value="{{ old('phone', $isEdit ? $operator->phone : '') }}"
+                   placeholder="081234567890"
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+            @error('phone')
+                <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <div>
+            <label for="sispena_account" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                ID / Kode Akun SISPENA (Opsional)
+            </label>
+            <input type="text"
+                   name="sispena_account"
+                   id="sispena_account"
+                   value="{{ old('sispena_account', $isEdit ? $operator->activeOperatorAssignment?->sispena_account : '') }}"
+                   placeholder="Contoh: SISPENA-20201002"
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+            @error('sispena_account')
+                <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
+            @enderror
+        </div>
+    </div>
+
+    <!-- Kata Sandi -->
+    <div class="pt-4 border-t border-slate-200">
+        @if ($isEdit)
+            <p class="text-xs font-semibold text-slate-900 mb-0.5">Reset Kata Sandi (Opsional)</p>
+            <p class="text-xs text-slate-400 mb-3">Biarkan kosong jika kata sandi tidak ingin diubah.</p>
+        @endif
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label for="password" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    {{ $isEdit ? 'Kata Sandi Baru' : 'Kata Sandi' }} @unless($isEdit)<span class="text-rose-500">*</span>@endunless
+                </label>
+                <input type="password"
+                       name="password"
+                       id="password"
+                       @unless($isEdit) required @endunless
+                       placeholder="{{ $isEdit ? 'Kosongkan jika tidak diubah' : 'Minimal 8 karakter' }}"
+                       class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+                @error('password')
+                    <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="password_confirmation" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Konfirmasi Kata Sandi @unless($isEdit)<span class="text-rose-500">*</span>@endunless
+                </label>
+                <input type="password"
+                       name="password_confirmation"
+                       id="password_confirmation"
+                       @unless($isEdit) required @endunless
+                       placeholder="Ulangi kata sandi"
+                       class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Aktif -->
+    <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+        <label class="inline-flex items-center gap-2.5 cursor-pointer">
+            <input type="checkbox"
+                   name="is_active"
+                   value="1"
+                   class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
+                   @checked(old('is_active', $isEdit ? $operator->is_active : true))>
+            <span class="text-xs font-medium text-slate-700">Aktifkan akun operator ini untuk mengakses sistem</span>
+        </label>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="pt-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+        <a href="{{ route('admin.operators.index') }}"
+           class="w-full sm:w-auto text-center px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-xs transition">
+            Batal
+        </a>
+        <button type="submit"
+                class="w-full sm:w-auto px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition cursor-pointer">
+            {{ $isEdit ? 'Simpan Perubahan Akun' : 'Buat Akun Operator' }}
+        </button>
+    </div>
+</div>

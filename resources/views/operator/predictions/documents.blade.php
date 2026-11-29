@@ -1,0 +1,315 @@
+@extends('layouts.operator')
+
+@section('title', 'Upload Dokumen Bagian ' . $componentOrder . ' - ' . $prediction->title)
+@section('page_title', 'Upload Dokumen Bagian ' . $componentOrder)
+
+@php
+    $opJenjang = $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opTheme = $opJenjang->themeColors();
+    $isSd = $opJenjang === \App\Enums\Jenjang::Sd;
+    $isRepairMode = $prediction->status === 'calculated';
+    $attachedArchiveIds = $componentDocuments->pluck('archive_file_id')->filter()->all();
+@endphp
+
+@section('content')
+<div class="max-w-5xl mx-auto space-y-6">
+
+    <x-operator.page-header
+        :title="$prediction->title"
+        subtitle="Upload atau pilih dokumen bukti dari Drive untuk Bagian {{ $componentOrder }}."
+        :backUrl="$isRepairMode ? route('operator.predictions.show', $prediction) : route('operator.predictions.index')"
+        :backLabel="$isRepairMode ? 'Kembali ke Hasil' : 'Kembali ke Menu Simulasi'"
+        :badge="$componentDocuments->count() . ' Berkas Terpasang'" />
+
+    @include('operator.predictions._stepper', ['activePhase' => 'documents'])
+
+    <!-- Active Component Card -->
+    <section class="rounded-2xl p-6 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+             style="{{ $isSd ? 'background: linear-gradient(135deg, #FF5959 0%, #FF2626 55%, #DB0000 100%);' : 'background-color: '.$opTheme['dark'].';' }}">
+        <div class="space-y-1.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white uppercase tracking-wider inline-block">
+                Bagian {{ $componentOrder }} dari {{ $totalComponents }}
+            </span>
+            <h2 class="text-lg sm:text-xl font-extrabold text-white">{{ $activeComponent->name }}</h2>
+            <p class="text-xs text-white/90">Minimal 1 dokumen terpasang untuk lanjut ke pertanyaan.</p>
+        </div>
+        <div class="px-4 py-2.5 rounded-xl bg-white/15 backdrop-blur-xs text-center shrink-0">
+            <span class="block text-2xl font-extrabold text-white leading-none">{{ $componentDocuments->count() }}</span>
+            <span class="text-[11px] text-white/85">File Terpasang</span>
+        </div>
+    </section>
+
+    <!-- Collapsible Checklist -->
+    <section class="thunderbird-card p-5 space-y-3.5" x-data="{ showChecklist: true }">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <h3 class="text-sm font-bold text-slate-900">
+                Daftar Kebutuhan Bukti &mdash; Bagian {{ $componentOrder }}
+            </h3>
+            <button type="button" @click="showChecklist = !showChecklist"
+                    class="px-3 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                <span x-text="showChecklist ? 'Sembunyikan' : 'Tampilkan'"></span>
+            </button>
+        </div>
+
+        <div x-show="showChecklist" x-transition class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            @foreach ($activeComponent->criteria as $crit)
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs space-y-1">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold text-white"
+                              style="background-color: {{ $opTheme['dark'] }};">
+                            {{ $crit->code ?: ('C'.$loop->iteration) }}
+                        </span>
+                        <span class="font-bold text-slate-900 line-clamp-1">{{ $crit->title }}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 leading-relaxed">
+                        <strong>Bukti:</strong> {{ $crit->required_document_note ?: 'Dokumen pendukung kriteria '.$crit->code }}
+                    </p>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
+    <!-- Attached Documents -->
+    @if ($componentDocuments->isNotEmpty())
+        <section class="thunderbird-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between"
+                 style="background-color: {{ $opTheme['light'] }};">
+                <h3 class="text-sm font-bold" style="color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
+                    Berkas Sudah Terpasang ({{ $componentDocuments->count() }} File)
+                </h3>
+            </div>
+
+            <div class="divide-y divide-slate-100">
+                @foreach ($componentDocuments as $doc)
+                    <div class="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 {{ $doc->status === \App\Enums\DocumentStatus::Revisi ? 'bg-[#FFF0F0]/70' : 'hover:bg-slate-50/70' }}">
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase border"
+                                      style="background-color: {{ $opTheme['light'] }}; color: {{ $opTheme['deep'] ?? $opTheme['dark'] }}; border-color: {{ $opTheme['soft_border'] }};">
+                                    {{ strtoupper($doc->file_extension) }}
+                                </span>
+                                <span class="text-xs sm:text-sm font-bold text-slate-900 truncate">{{ $doc->document_title ?: $doc->file_name }}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $doc->status->badgeClasses() }}">
+                                    {{ $doc->status->label() }}
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 truncate">
+                                {{ $doc->file_name }} &bull; {{ $doc->formatted_file_size }} &bull; {{ $doc->source_type === 'archive' ? 'Dari Drive' : 'Upload Langsung' }}
+                            </p>
+                            @if ($doc->admin_notes)
+                                @php
+                                    $isRevNote = $doc->status === \App\Enums\DocumentStatus::Revisi;
+                                    $isValidNote = $doc->status === \App\Enums\DocumentStatus::Valid;
+                                @endphp
+                                <div class="mt-2 p-3.5 rounded-xl border-l-4 space-y-1"
+                                     style="{{ $isRevNote
+                                        ? 'background-color: #FFF0F0; border-left-color: #DB0000;'
+                                        : ($isValidNote
+                                            ? 'background-color: #F0FDF4; border-left-color: #16A34A;'
+                                            : 'background-color: #FFFBEB; border-left-color: #D97706;') }}">
+                                    <p class="text-[11px] font-bold uppercase tracking-wider {{ $isRevNote ? 'text-[#900C0C]' : ($isValidNote ? 'text-emerald-800' : 'text-amber-800') }}">
+                                        {{ $isRevNote ? 'Catatan Revisi dari Admin:' : 'Catatan Admin:' }}
+                                    </p>
+                                    <p class="text-xs sm:text-sm font-medium text-slate-800 leading-relaxed whitespace-pre-line">{{ $doc->admin_notes }}</p>
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button"
+                                    @click="$dispatch('open-file-preview', {{ \Illuminate\Support\Js::from([
+                                        'url' => route('operator.predictions.document-preview', ['prediction' => $prediction, 'document' => $doc]),
+                                        'name' => $doc->file_name,
+                                        'extension' => strtolower($doc->file_extension ?? pathinfo($doc->file_name, PATHINFO_EXTENSION)),
+                                    ]) }})"
+                                    class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs hover:border-[#FFC1C1] cursor-pointer">
+                                Pratinjau
+                            </button>
+
+                            <form method="POST"
+                                  action="{{ route('operator.predictions.document-destroy', ['prediction' => $prediction, 'document' => $doc]) }}"
+                                  data-confirm="Hapus berkas &quot;{{ $doc->file_name }}&quot;?"
+                                  data-confirm-title="Hapus Dokumen"
+                                  data-confirm-button="Ya, Hapus"
+                                  data-confirm-variant="danger">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="px-2.5 py-1.5 rounded-xl hover:bg-[#FFF0F0] text-xs font-bold cursor-pointer" style="color: {{ $opTheme['dark'] }};">
+                                    Hapus
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    <!-- Upload & Drive Picker Form -->
+    <form method="POST"
+          action="{{ route('operator.predictions.documents.save', $prediction) }}"
+          enctype="multipart/form-data"
+          x-data="{
+              selectedArchiveIds: [],
+              archiveSearch: ''
+          }"
+          class="space-y-6">
+        @csrf
+        <input type="hidden" name="component_order" value="{{ $componentOrder }}">
+
+        <div class="thunderbird-card p-5 sm:p-7 space-y-6">
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 border-b border-slate-100 pb-3">
+                {{ $componentDocuments->isNotEmpty() ? 'Tambah Berkas Bagian '.$componentOrder : 'Upload Berkas Bagian '.$componentOrder }}
+            </h3>
+
+            <!-- Source 1: Device -->
+            <div class="space-y-3">
+                <label class="block text-xs font-bold text-slate-800">
+                    1. Pilih File dari Komputer / HP
+                </label>
+
+                <x-shared.file-dropzone
+                    input-id="prediction_files_upload"
+                    name="files[]"
+                    :multiple="true"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.txt"
+                    :title="'Pilih file atau seret ke sini'"
+                    button-label="Pilih Banyak File"
+                    subtitle="PDF, Word, Excel, PowerPoint, JPG, PNG, TXT • Maks. 20 MB"
+                    :accent="$opTheme['primary']"
+                    :accent-dark="$opTheme['dark']"
+                    :bg-tint="$opTheme['bg_tint']"
+                    :light-bg="$opTheme['light']"
+                    :soft-border="$opTheme['soft_border']" />
+
+                @error('files.*')
+                    <p class="text-xs text-rose-600 font-medium">{{ $message }}</p>
+                @enderror
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Judul Dokumen (Opsional)</label>
+                        <input type="text" name="document_title"
+                               placeholder="Kosongkan untuk pakai nama file"
+                               class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan (Opsional)</label>
+                        <input type="text" name="description"
+                               placeholder="Catatan tambahan"
+                               class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Source 2: Drive Archive -->
+            <div class="pt-4 border-t border-slate-100 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-800">
+                        <span>2. Atau Pilih dari Drive Sekolah ({{ $archiveFiles->count() }} File)</span>
+                        <span x-show="selectedArchiveIds.length > 0"
+                              class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white"
+                              style="background-color: {{ $opTheme['primary'] }};"
+                              x-text="selectedArchiveIds.length + ' dipilih'"></span>
+                    </label>
+                    @if ($archiveFiles->isNotEmpty())
+                        <input type="text"
+                               x-model="archiveSearch"
+                               placeholder="Cari file di Drive..."
+                               class="w-full sm:w-64 px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                    @endif
+                </div>
+
+                @if ($archiveFiles->isEmpty())
+                    <div class="p-4 rounded-xl border text-xs flex items-center justify-between gap-2"
+                         style="background-color: {{ $opTheme['light'] }}; border-color: {{ $opTheme['soft_border'] }}; color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
+                        <span>Drive Sekolah Anda masih kosong.</span>
+                        <a href="{{ route('operator.drive.index') }}" class="font-bold underline shrink-0">Buka Drive</a>
+                    </div>
+                @else
+                    <div class="max-h-72 overflow-y-auto divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                        @foreach ($archiveFiles as $af)
+                            @php
+                                $isAlreadyOnComp = in_array($af->id, $attachedArchiveIds, true);
+                                $searchHaystack = strtolower(($af->folder?->name ?? 'root drive').' '.$af->title.' '.$af->file_name);
+                                $afPreviewPayload = \Illuminate\Support\Js::from([
+                                    'url' => route('operator.drive.files.preview', $af),
+                                    'downloadUrl' => route('operator.drive.files.download', $af),
+                                    'name' => $af->title ? $af->title.' ('.$af->file_name.')' : $af->file_name,
+                                    'extension' => strtolower($af->file_extension ?? pathinfo($af->file_name, PATHINFO_EXTENSION)),
+                                ]);
+                            @endphp
+                            <div x-show="archiveSearch === '' || {{ \Illuminate\Support\Js::from($searchHaystack) }}.includes(archiveSearch.toLowerCase())"
+                                 class="p-3 sm:px-4 flex items-center justify-between gap-3 hover:bg-[#FFF0F0]/35 transition">
+                                <label class="flex items-center gap-3 min-w-0 flex-1 {{ $isAlreadyOnComp ? 'opacity-60' : 'cursor-pointer' }}">
+                                    <input type="checkbox"
+                                           name="archive_ids[]"
+                                           value="{{ $af->id }}"
+                                           x-model="selectedArchiveIds"
+                                           @disabled($isAlreadyOnComp)
+                                           class="w-4 h-4 rounded border-slate-300 cursor-pointer"
+                                           style="accent-color: {{ $opTheme['primary'] }};">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="px-2 py-0.2 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">
+                                                {{ $af->folder?->name ?? 'Drive Utama' }}
+                                            </span>
+                                            <span class="text-xs font-bold text-slate-900 truncate">{{ $af->title ?: $af->file_name }}</span>
+                                            @if ($isAlreadyOnComp)
+                                                <span class="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                    Terpasang
+                                                </span>
+                                            @endif
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ $af->file_name }} &bull; {{ $af->formatted_file_size }}</p>
+                                    </div>
+                                </label>
+
+                                <button type="button"
+                                        @click="$dispatch('open-file-preview', {{ $afPreviewPayload }})"
+                                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-[#FFC1C1] text-slate-700 font-semibold text-xs shrink-0 cursor-pointer">
+                                    Pratinjau
+                                </button>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="thunderbird-card p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky bottom-4 z-20 bg-white/95 backdrop-blur-md shadow-lg">
+            <p class="text-xs font-bold text-slate-800">
+                Bagian {{ $componentOrder }} dari {{ $totalComponents }} &bull; {{ $componentDocuments->count() }} File
+            </p>
+
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                @if ($isRepairMode)
+                    <button type="submit"
+                            name="after_action"
+                            value="recalculate"
+                            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm transition cursor-pointer">
+                        Simpan &amp; Hitung Ulang
+                    </button>
+                @endif
+
+                <button type="submit"
+                        name="after_action"
+                        value="stay"
+                        class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition cursor-pointer">
+                    Simpan Saja
+                </button>
+
+                <button type="submit"
+                        name="after_action"
+                        value="next"
+                        class="px-5 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer hover:opacity-95"
+                        style="background-color: {{ $opTheme['primary'] }};">
+                    Lanjut ke Pertanyaan &rarr;
+                </button>
+            </div>
+        </div>
+    </form>
+
+</div>
+@endsection

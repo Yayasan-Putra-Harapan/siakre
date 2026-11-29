@@ -1,0 +1,732 @@
+@extends('layouts.admin')
+
+@section('title', 'Review & Pengesahan Aturan BAN-PDM')
+@section('page_title', 'Review & Pengesahan BAN-PDM')
+
+@php
+    $initialComponents = $regulation->components->map(function ($comp) {
+        return [
+            'code' => $comp->code ?? '',
+            'name' => $comp->name,
+            'weight' => $comp->weight !== null ? (string) ((float) $comp->weight) : '',
+            'criteria' => $comp->criteria->map(function ($crit) {
+                return [
+                    'code' => $crit->code ?? '',
+                    'title' => $crit->title,
+                    'weight' => $crit->weight !== null ? (string) ((float) $crit->weight) : '',
+                    'required_document_note' => $crit->required_document_note ?? '',
+                    'questions' => $crit->questions->map(function ($q) {
+                        return [
+                            'question_text' => $q->question_text,
+                            'is_auto_generated' => (bool) $q->is_auto_generated,
+                        ];
+                    })->values()->all(),
+                ];
+            })->values()->all(),
+        ];
+    })->values()->all();
+
+    if (empty($initialComponents)) {
+        $initialComponents = [
+            [
+                'code' => 'K-1',
+                'name' => '',
+                'weight' => '',
+                'criteria' => [
+                    [
+                        'code' => 'C1',
+                        'title' => '',
+                        'weight' => '1.0000',
+                        'required_document_note' => '',
+                        'questions' => [
+                            ['question_text' => '', 'is_auto_generated' => false],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    $rules = $regulation->scoring_rules ?? [];
+    $resolvedComponents = old('components', $initialComponents);
+@endphp
+
+@section('content')
+    <div class="max-w-5xl mx-auto space-y-6"
+         x-data="{
+             showRawText: false,
+             showSawSimulator: false,
+             gradeAMin: {{ (float) ($rules['grade_a_min'] ?? 91) }},
+             gradeBMin: {{ (float) ($rules['grade_b_min'] ?? 81) }},
+             gradeCMin: {{ (float) ($rules['grade_c_min'] ?? 71) }},
+             components: @js($resolvedComponents).map(c => ({
+                 ...c,
+                 weight: c.weight ?? '',
+                 criteria: (c.criteria || []).map(k => ({
+                     ...k,
+                     weight: k.weight ?? '',
+                     questions: (k.questions || []).map(q => ({
+                         ...q,
+                         sim_rating: parseFloat(q.sim_rating) || 4
+                     }))
+                 }))
+             })),
+             get totalCriteria() {
+                 return this.components.reduce((sum, c) => sum + ((c.criteria || []).length), 0);
+             },
+             get totalRawCriterionWeight() {
+                 let total = 0;
+                 this.components.forEach(c => {
+                     (c.criteria || []).forEach(k => {
+                         const val = parseFloat(k.weight);
+                         if (!isNaN(val) && val > 0) {
+                             total += val;
+                         }
+                     });
+                 });
+                 return total;
+             },
+             get emptyCritWeightCount() {
+                 let count = 0;
+                 this.components.forEach(c => {
+                     (c.criteria || []).forEach(k => {
+                         const val = parseFloat(k.weight);
+                         if (k.weight === '' || k.weight === null || isNaN(val) || val <= 0) {
+                             count++;
+                         }
+                     });
+                 });
+                 return count;
+             },
+             get totalRawComponentWeight() {
+                 return this.components.reduce((sum, c) => {
+                     const val = parseFloat(c.weight);
+                     return sum + (!isNaN(val) && val > 0 ? val : 0);
+                 }, 0);
+             },
+             get effectiveWeightModeLabel() {
+                 if (this.totalRawCriterionWeight > 0) {
+                     const eq = Number((1 / Math.max(1, this.totalCriteria)).toFixed(4));
+                     let allEq = this.emptyCritWeightCount === 0;
+                     this.components.forEach(c => {
+                         (c.criteria || []).forEach(k => {
+                             if (Math.abs((parseFloat(k.weight) || 0) - eq) > 0.0005) {
+                                 allEq = false;
+                             }
+                         });
+                     });
+                     return allEq ? 'Equal Weighting (Asumsi Laplace)' : 'Bobot Kustom per Kriteria';
+                 }
+                 if (this.totalRawComponentWeight > 0) {
+                     return 'Distribusi Bobot Komponen';
+                 }
+                 return 'Equal Weighting Otomatis (1 / N)';
+             },
+             normalizedCriterionWeight(crit, comp) {
+                 if (this.totalRawCriterionWeight > 0) {
+                     const allWeighted = this.emptyCritWeightCount === 0;
+                     const isUnitSum = allWeighted && Math.abs(this.totalRawCriterionWeight - 1.0) <= 0.005;
+                     const val = parseFloat(crit.weight);
+                     if (isNaN(val) || val <= 0) {
+                         return 0;
+                     }
+                     return isUnitSum ? val : (val / this.totalRawCriterionWeight);
+                 }
+                 if (this.totalRawComponentWeight > 0) {
+                     const compVal = parseFloat(comp.weight);
+                     if (isNaN(compVal) || compVal <= 0) {
+                         return 0;
+                     }
+                     const compShare = compVal / this.totalRawComponentWeight;
+                     return compShare / Math.max(1, (comp.criteria || []).length);
+                 }
+                 return Number((1 / Math.max(1, this.totalCriteria)).toFixed(4));
+             },
+             criterionNormalizedPct(crit, comp) {
+                 return (this.normalizedCriterionWeight(crit, comp) * 100).toFixed(2);
+             },
+             componentNormalizedPct(comp) {
+                 let pct = 0;
+                 (comp.criteria || []).forEach(k => {
+                     pct += this.normalizedCriterionWeight(k, comp) * 100;
+                 });
+                 return pct.toFixed(2);
+             },
+             criterionAvgRating(crit) {
+                 const qs = crit.questions || [];
+                 if (qs.length === 0) {
+                     return 0;
+                 }
+                 const sum = qs.reduce((acc, q) => acc + (parseFloat(q.sim_rating) || 4), 0);
+                 return sum / qs.length;
+             },
+             setCriterionSimRating(crit, val) {
+                 (crit.questions || []).forEach(q => {
+                     q.sim_rating = val;
+                 });
+             },
+             get simulatedSawScore() {
+                 let total = 0;
+                 this.components.forEach(c => {
+                     (c.criteria || []).forEach(k => {
+                         const avgRating = this.criterionAvgRating(k);
+                         const r_ij = avgRating / 4.0;
+                         const w_j = this.normalizedCriterionWeight(k, c);
+                         total += (w_j * r_ij) * 100;
+                     });
+                 });
+                 return Number(total.toFixed(3));
+             },
+             get simulatedSawGrade() {
+                 const score = this.simulatedSawScore;
+                 if (score >= this.gradeAMin) return 'A (Unggul)';
+                 if (score >= this.gradeBMin) return 'B (Baik)';
+                 if (score >= this.gradeCMin) return 'C (Cukup Baik)';
+                 return 'Tidak Terakreditasi (TT)';
+             },
+             applyEqualCriterionWeights() {
+                 const eq = (1 / Math.max(1, this.totalCriteria)).toFixed(4);
+                 this.components.forEach(c => {
+                     c.weight = '';
+                     (c.criteria || []).forEach(k => {
+                         k.weight = eq;
+                     });
+                 });
+             },
+             clearAllWeights() {
+                 this.components.forEach(c => {
+                     c.weight = '';
+                     (c.criteria || []).forEach(k => {
+                         k.weight = '';
+                     });
+                 });
+             },
+             addComponent() {
+                 const idx = this.components.length + 1;
+                 const nextCritNum = this.totalCriteria + 1;
+                 this.components.push({
+                     code: 'K-' + idx,
+                     name: '',
+                     weight: '',
+                     criteria: [
+                         {
+                             code: 'C' + nextCritNum,
+                             title: '',
+                             weight: '',
+                             required_document_note: '',
+                             questions: [{ question_text: '', is_auto_generated: false, sim_rating: 4 }]
+                         }
+                     ]
+                 });
+             },
+             removeComponent(cIdx) {
+                 if (this.components.length > 1) {
+                     this.components.splice(cIdx, 1);
+                 }
+             },
+             addCriterion(cIdx) {
+                 const nextCritNum = this.totalCriteria + 1;
+                 this.components[cIdx].criteria.push({
+                     code: 'C' + nextCritNum,
+                     title: '',
+                     weight: '',
+                     required_document_note: '',
+                     questions: [{ question_text: '', is_auto_generated: false, sim_rating: 4 }]
+                 });
+             },
+             removeCriterion(cIdx, kIdx) {
+                 if (this.components[cIdx].criteria.length > 1) {
+                     this.components[cIdx].criteria.splice(kIdx, 1);
+                 }
+             },
+             addQuestion(cIdx, kIdx) {
+                 this.components[cIdx].criteria[kIdx].questions.push({
+                     question_text: '',
+                     is_auto_generated: false,
+                     sim_rating: 4
+                 });
+             },
+             autoResize(el) {
+                 if (!el) return;
+                 el.style.height = 'auto';
+                 el.style.height = el.scrollHeight + 'px';
+             },
+             resizeAllTextareas() {
+                 this.$nextTick(() => {
+                     this.$root.querySelectorAll('textarea[data-autoresize]').forEach((el) => {
+                         this.autoResize(el);
+                     });
+                 });
+             },
+             init() {
+                 this.resizeAllTextareas();
+             },
+             removeQuestion(cIdx, kIdx, qIdx) {
+                 if (this.components[cIdx].criteria[kIdx].questions.length > 1) {
+                     this.components[cIdx].criteria[kIdx].questions.splice(qIdx, 1);
+                 }
+             }
+         }">
+
+        <x-admin.page-header
+            :title="'Review & Edit: ' . $regulation->title"
+            subtitle="Periksa, edit, tambah, atau hapus komponen, bobot SAW per kriteria, butir BAN-PDM, dan pertanyaan rating 1-4 sebelum pengesahan aturan."
+            :backUrl="route('admin.regulations.index')"
+            backLabel="Kembali ke Daftar Peraturan"
+            :badge="$regulation->status->label()">
+            <x-slot:actions>
+                <a href="{{ route('admin.regulations.edit', $regulation) }}"
+                   class="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                    <span>{{ $regulation->input_mode === 'upload' ? 'Edit Info / Lampiran' : 'Edit Informasi' }}</span>
+                </a>
+                @if ($regulation->input_mode === 'upload' && $regulation->file_path)
+                    <button type="button"
+                            @click="$dispatch('open-file-preview', {{ \Illuminate\Support\Js::from([
+                                'url' => route('admin.regulations.preview', $regulation),
+                                'downloadUrl' => route('admin.regulations.download', $regulation),
+                                'name' => $regulation->file_name,
+                                'extension' => strtolower($regulation->file_extension ?? pathinfo($regulation->file_name, PATHINFO_EXTENSION)),
+                            ]) }})"
+                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl border border-sky-200 bg-sky-50 hover:bg-[#009FE3] text-xs font-bold text-[#0B4274] hover:text-white transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        <span>Pratinjau Dokumen Asli</span>
+                    </button>
+                @endif
+            </x-slot:actions>
+        </x-admin.page-header>
+
+        <!-- Warning if replacing existing active rule -->
+        @if ($existingActive && $regulation->status !== \App\Enums\RegulationStatus::Active)
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3">
+                <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <div class="leading-relaxed">
+                    <strong>Aturan Penggantian Pedoman Aktif ({{ $regulation->scope_label }}):</strong>
+                    Saat ini aturan aktif yang berlaku adalah <strong>"{{ $existingActive->title }}"</strong>. Apabila Anda menekan <strong>Sahkan &amp; Aktifkan</strong> pada aturan ini, aturan sebelumnya tersebut akan otomatis dipindahkan ke <strong>Riwayat Aturan</strong>.
+                </div>
+            </div>
+        @endif
+
+        <!-- Live SAW Telemetry Summary Panel -->
+        <div class="modern-card rounded-xl p-5 sm:p-6 space-y-4 shadow-2xs">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Metode SAW (Simple Additive Weighting)</span>
+                        <span class="px-2 py-0.2 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200"
+                              x-text="effectiveWeightModeLabel"></span>
+                    </div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900 mt-1">Pembobotan Kriteria (C<sub>1</sub>&ndash;C<sub>N</sub>) &amp; Normalisasi SAW</h2>
+                    <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                        Skala penilaian: <strong>1 (Kurang) &ndash; 4 (Sangat Baik)</strong>. Normalisasi Benefit:
+                        <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800 font-mono text-[11px]">r_ij = X_ij / 4</code>, Nilai Preferensi:
+                        <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800 font-mono text-[11px]">V_i = &Sigma;(W_j &times; r_ij) &times; 100%</code>.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <div class="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-center shadow-2xs">
+                        <span class="block text-[10px] font-semibold text-slate-500 uppercase">Total &Sigma;W<sub>j</sub></span>
+                        <span class="text-base sm:text-lg font-mono font-bold"
+                              :class="Math.abs(totalRawCriterionWeight - 1) <= 0.005 ? 'text-emerald-700' : (totalRawCriterionWeight > 0 ? 'text-slate-900' : 'text-amber-700')"
+                              x-text="totalRawCriterionWeight > 0 ? totalRawCriterionWeight.toFixed(4) : (totalRawComponentWeight > 0 ? totalRawComponentWeight.toFixed(1) + '%' : 'Auto 1/N')"></span>
+                        <template x-if="effectiveWeightModeLabel.includes('Equal Weighting') && totalRawCriterionWeight > 0 && Math.abs(totalRawCriterionWeight - 1) > 0.00005 && Math.abs(totalRawCriterionWeight - 1) <= 0.005">
+                            <span class="block text-[9px] font-semibold text-emerald-700 mt-0.5"
+                                  x-text="'≈ 1 (' + totalCriteria + ' × ' + (1 / Math.max(1, totalCriteria)).toFixed(4) + ')'"></span>
+                        </template>
+                    </div>
+                    <div class="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-center shadow-2xs">
+                        <span class="block text-[10px] font-semibold text-slate-500 uppercase">Komponen</span>
+                        <span class="text-base sm:text-lg font-mono font-bold text-slate-900" x-text="components.length"></span>
+                    </div>
+                    <div class="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-center shadow-2xs">
+                        <span class="block text-[10px] font-semibold text-slate-500 uppercase">Kriteria</span>
+                        <span class="text-base sm:text-lg font-mono font-bold text-slate-900" x-text="totalCriteria"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SAW Quick Toolbar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button"
+                            @click="applyEqualCriterionWeights()"
+                            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition cursor-pointer">
+                        &equals; Terapkan Equal Weighting (1 / <span x-text="totalCriteria"></span> = <span x-text="(1 / Math.max(1, totalCriteria)).toFixed(4)"></span>)
+                    </button>
+                    <button type="button"
+                            @click="clearAllWeights()"
+                            class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer shadow-2xs">
+                        Kosongkan Bobot
+                    </button>
+                    <button type="button"
+                            @click="showSawSimulator = !showSawSimulator"
+                            class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition cursor-pointer">
+                        <span x-text="showSawSimulator ? 'Tutup Simulasi Perhitungan SAW ▲' : 'Simulasi Matriks & Skor SAW (V_i) ▼'"></span>
+                    </button>
+                </div>
+
+                @if ($regulation->extracted_raw_text)
+                    <button type="button"
+                            @click="showRawText = !showRawText"
+                            class="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">
+                        <span x-text="showRawText ? 'Sembunyikan Teks Ekstraksi PDF ▲' : 'Lihat Teks Ekstraksi Dokumen ▼'"></span>
+                    </button>
+                @endif
+            </div>
+
+            <!-- Warning if some criteria have empty weight -->
+            <template x-if="emptyCritWeightCount > 0">
+                <div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium leading-relaxed">
+                    Terdapat <strong x-text="emptyCritWeightCount"></strong> butir kriteria yang bobotnya masih kosong (mis. karena dokumen BAN-PDM resmi tidak mencantumkan pembobotan). Anda dapat menekan tombol <strong>Terapkan Equal Weighting</strong> di atas (<code class="bg-white px-1 rounded" x-text="(1 / Math.max(1, totalCriteria)).toFixed(4)"></code> per kriteria), mengisinya manual, atau membiarkannya kosong agar pembagian merata diterapkan otomatis saat kalkulasi.
+                </div>
+            </template>
+
+            <!-- Collapsible Interactive SAW Simulator Panel -->
+            <div x-show="showSawSimulator" x-transition class="p-4 sm:p-5 rounded-lg bg-slate-50 border border-slate-200 space-y-4" style="display: none;">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
+                    <div>
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-900">Simulasi Perhitungan SAW (Benefit: r<sub>ij</sub> = X<sub>ij</sub> / 4)</h3>
+                        <p class="text-xs text-slate-500">Ubah nilai skala kuesioner (1&ndash;4) per kriteria untuk menguji akurasi rumus preferensi V<sub>i</sub> &amp; predikat akhir.</p>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <div class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 text-right shadow-2xs">
+                            <span class="block text-[10px] font-semibold text-slate-500 uppercase">Skor Preferensi V<sub>i</sub></span>
+                            <span class="text-base sm:text-lg font-mono font-bold text-slate-900" x-text="simulatedSawScore + '%'"></span>
+                        </div>
+                        <div class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-center">
+                            <span class="block text-[10px] font-semibold text-slate-400 uppercase">Predikat</span>
+                            <span class="text-xs sm:text-sm font-bold" x-text="simulatedSawGrade"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+                                <th class="py-2 pr-3">Kode</th>
+                                <th class="py-2 pr-3">Kriteria / Butir</th>
+                                <th class="py-2 pr-3 text-center">Skor (X<sub>ij</sub>)</th>
+                                <th class="py-2 pr-3 text-right">Normalisasi (r<sub>ij</sub>)</th>
+                                <th class="py-2 pr-3 text-right">Bobot (W<sub>j</sub>)</th>
+                                <th class="py-2 text-right">W<sub>j</sub> &times; r<sub>ij</sub></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <template x-for="(comp, scIdx) in components" :key="'sim-c-' + scIdx">
+                                <template x-for="(crit, skIdx) in comp.criteria" :key="'sim-k-' + scIdx + '-' + skIdx">
+                                    <tr class="hover:bg-white/60">
+                                        <td class="py-2 pr-3 font-mono font-bold text-slate-900" x-text="crit.code || ('C' + (skIdx + 1))"></td>
+                                        <td class="py-2 pr-3 text-slate-600 max-w-xs truncate" x-text="crit.title || '(Tanpa judul)'"></td>
+                                        <td class="py-2 pr-3">
+                                            <div class="flex items-center justify-center gap-1">
+                                                <template x-for="val in [1, 2, 3, 4]" :key="val">
+                                                    <button type="button"
+                                                            @click="setCriterionSimRating(crit, val)"
+                                                            :class="Math.round(criterionAvgRating(crit)) === val ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'"
+                                                            class="w-6 h-6 rounded border text-xs font-bold transition cursor-pointer"
+                                                            x-text="val"></button>
+                                                </template>
+                                            </div>
+                                        </td>
+                                        <td class="py-2 pr-3 text-right font-mono text-slate-700" x-text="(criterionAvgRating(crit) / 4).toFixed(2)"></td>
+                                        <td class="py-2 pr-3 text-right font-mono text-slate-900" x-text="normalizedCriterionWeight(crit, comp).toFixed(4)"></td>
+                                        <td class="py-2 text-right font-mono font-bold text-emerald-700"
+                                            x-text="(normalizedCriterionWeight(crit, comp) * (criterionAvgRating(crit) / 4)).toFixed(4)"></td>
+                                    </tr>
+                                </template>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Collapsible Extracted Text Drawer -->
+            @if ($regulation->extracted_raw_text)
+                <div x-show="showRawText" x-transition class="p-4 rounded-lg bg-slate-50 border border-slate-200 max-h-64 overflow-y-auto text-xs font-mono text-slate-600 whitespace-pre-wrap leading-relaxed" style="display: none;">{{ \Illuminate\Support\Str::limit($regulation->extracted_raw_text, 40000) }}</div>
+            @endif
+        </div>
+
+        <!-- Review & Edit Structure Form -->
+        <form method="POST" action="{{ route('admin.regulations.save-structure', $regulation) }}" class="space-y-6">
+            @csrf
+            @method('PUT')
+
+            <!-- Editable Base Info -->
+            <div class="modern-card rounded-xl p-5 sm:p-6 space-y-4 shadow-2xs">
+                <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider pb-2 border-b border-slate-200">
+                    1. Informasi Umum &amp; Ambang Nilai Prediksi Akreditasi
+                </h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                    <div class="sm:col-span-6">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Peraturan <span class="text-rose-500">*</span></label>
+                        <input type="text" name="title" value="{{ old('title', $regulation->title) }}" required
+                               class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-400">
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor SK / BAN-PDM</label>
+                        <input type="text" name="regulation_number" value="{{ old('regulation_number', $regulation->regulation_number) }}"
+                               class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun <span class="text-rose-500">*</span></label>
+                        <input type="number" name="year" value="{{ old('year', $regulation->year) }}" required
+                               class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-slate-400">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Target Jenjang BAN-PDM <span class="text-rose-500">*</span></label>
+                        <select name="jenjang" required
+                                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400">
+                            @foreach ($scopeOptions as $scope)
+                                <option value="{{ $scope->value }}" @selected(old('jenjang', $regulation->jenjang) === $scope->value)>
+                                    {{ $scope->fullDescription() }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-emerald-800 mb-1">Min. A (Unggul)</label>
+                        <input type="number" step="0.5" name="grade_a_min" x-model="gradeAMin" value="{{ old('grade_a_min', $rules['grade_a_min'] ?? 91) }}"
+                               class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/50 text-xs sm:text-sm font-bold text-emerald-800 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-blue-800 mb-1">Min. B (Baik)</label>
+                        <input type="number" step="0.5" name="grade_b_min" x-model="gradeBMin" value="{{ old('grade_b_min', $rules['grade_b_min'] ?? 81) }}"
+                               class="w-full px-3 py-2 rounded-lg border border-blue-300 bg-blue-50/50 text-xs sm:text-sm font-bold text-blue-800 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-amber-800 mb-1">Min. C (Cukup Baik)</label>
+                        <input type="number" step="0.5" name="grade_c_min" x-model="gradeCMin" value="{{ old('grade_c_min', $rules['grade_c_min'] ?? 71) }}"
+                               class="w-full px-3 py-2 rounded-lg border border-amber-300 bg-amber-50/50 text-xs sm:text-sm font-bold text-amber-800 font-mono">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Deskripsi Pedoman</label>
+                    <textarea name="description" rows="2" class="w-full p-2.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-slate-400">{{ old('description', $regulation->description) }}</textarea>
+                </div>
+            </div>
+
+            <!-- Interactive Components -> Criteria (with SAW Weights) -> Questions Tree -->
+            <div class="space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">2. Review Komponen, Kriteria (Bobot W<sub>j</sub>) &amp; Pertanyaan (Skala 1&ndash;4)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Anda bebas mengubah, menambah, atau menghapus komponen, bobot SAW per kriteria, butir penilaian, maupun pertanyaan otomatis.</p>
+                    </div>
+                    <button type="button"
+                            @click="addComponent()"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shrink-0 cursor-pointer shadow-2xs">
+                        + Tambah Komponen
+                    </button>
+                </div>
+
+                <template x-for="(comp, cIdx) in components" :key="cIdx">
+                    <div class="modern-card rounded-xl p-5 space-y-4 border-l-4 border-l-slate-800 shadow-2xs">
+                        <!-- Component Header -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white text-xs font-bold" x-text="'Komponen ' + (cIdx + 1)"></span>
+                                <span class="px-2 py-0.2 rounded text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200"
+                                      x-text="(comp.criteria || []).length + ' Kriteria • Akumulasi Bobot: ' + componentNormalizedPct(comp) + '%'"></span>
+                            </div>
+                            <button type="button"
+                                    x-show="components.length > 1"
+                                    @click="removeComponent(cIdx)"
+                                    class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer">
+                                Hapus Komponen
+                            </button>
+                        </div>
+
+                        <input type="hidden" :name="`components[${cIdx}][weight]`" :value="comp.weight">
+
+                        <!-- Component Fields -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div class="sm:col-span-3">
+                                <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Kode Komponen</label>
+                                <input type="text"
+                                       :name="`components[${cIdx}][code]`"
+                                       x-model="comp.code"
+                                       class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-mono font-bold">
+                            </div>
+                            <div class="sm:col-span-9">
+                                <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Nama Komponen BAN-PDM <span class="text-rose-500">*</span></label>
+                                <textarea rows="1"
+                                          data-autoresize
+                                          :name="`components[${cIdx}][name]`"
+                                          x-model="comp.name"
+                                          x-init="$nextTick(() => autoResize($el))"
+                                          @input="autoResize($el)"
+                                          @resize.window="autoResize($el)"
+                                          required
+                                          placeholder="Masukkan nama komponen penilaian..."
+                                          class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-semibold leading-relaxed resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-slate-400"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Criteria inside Component -->
+                        <div class="space-y-3 pl-2 sm:pl-4 border-l-2 border-slate-300">
+                            <template x-for="(crit, kIdx) in comp.criteria" :key="kIdx">
+                                <div class="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-xs font-bold text-slate-900" x-text="'Kriteria ' + (crit.code || ((cIdx + 1) + '.' + (kIdx + 1)))"></span>
+                                            <span class="px-2 py-0.2 rounded text-[10px] font-mono font-medium bg-white border border-slate-200 text-slate-700"
+                                                  x-text="'Bobot SAW: ' + normalizedCriterionWeight(crit, comp).toFixed(4) + ' (' + criterionNormalizedPct(crit, comp) + '%)'"></span>
+                                        </div>
+                                        <button type="button"
+                                                x-show="comp.criteria.length > 1"
+                                                @click="removeCriterion(cIdx, kIdx)"
+                                                class="text-xs font-medium text-rose-600 hover:underline cursor-pointer">
+                                            Hapus Kriteria
+                                        </button>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Kode</label>
+                                            <input type="text"
+                                                   :name="`components[${cIdx}][criteria][${kIdx}][code]`"
+                                                   x-model="crit.code"
+                                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono font-bold">
+                                        </div>
+                                        <div class="sm:col-span-7">
+                                            <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Pernyataan Kriteria BAN-PDM <span class="text-rose-500">*</span></label>
+                                            <textarea rows="2"
+                                                      data-autoresize
+                                                      :name="`components[${cIdx}][criteria][${kIdx}][title]`"
+                                                      x-model="crit.title"
+                                                      x-init="$nextTick(() => autoResize($el))"
+                                                      @input="autoResize($el)"
+                                                      @resize.window="autoResize($el)"
+                                                      required
+                                                      placeholder="Pernyataan syarat penilaian..."
+                                                      class="w-full p-2 rounded-lg border border-slate-300 bg-white text-xs font-medium leading-relaxed resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-slate-400"></textarea>
+                                        </div>
+                                        <div class="sm:col-span-3">
+                                            <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Bobot SAW (W<sub>j</sub>)</label>
+                                            <input type="number"
+                                                   step="0.0001"
+                                                   min="0"
+                                                   max="100"
+                                                   :name="`components[${cIdx}][criteria][${kIdx}][weight]`"
+                                                   x-model="crit.weight"
+                                                   placeholder="Auto 1/N"
+                                                   :class="crit.weight === '' ? 'border-amber-300 bg-amber-50/50' : 'border-slate-300 bg-white'"
+                                                   class="w-full px-2.5 py-1.5 rounded-lg border text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400">
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Dokumen Bukti Fisik yang Disyaratkan (E. Bukti)</label>
+                                        <textarea rows="2"
+                                                  data-autoresize
+                                                  :name="`components[${cIdx}][criteria][${kIdx}][required_document_note]`"
+                                                  x-model="crit.required_document_note"
+                                                  x-init="$nextTick(() => autoResize($el))"
+                                                  @input="autoResize($el)"
+                                                  @resize.window="autoResize($el)"
+                                                  placeholder="Contoh: Telaah dokumen/dokumentasi; Hasil observasi proses pembelajaran; Hasil wawancara..."
+                                                  class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs leading-relaxed resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-slate-400"></textarea>
+                                    </div>
+
+                                    <!-- Questions inside Criterion -->
+                                    <div class="p-3 rounded-lg bg-white border border-slate-200 space-y-2.5">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div>
+                                                <span class="text-xs font-bold text-slate-900">Pertanyaan / Sub-indikator Evaluasi (Skala 1&ndash;4)</span>
+                                                <span class="block text-[10px] text-slate-500">1 = Kurang &bull; 2 = Cukup Baik &bull; 3 = Baik &bull; 4 = Sangat Baik &bull; Maksimal 5 otomatis per kriteria saat parsing (bebas ditambah &amp; dikurangi manual)</span>
+                                            </div>
+                                            <button type="button"
+                                                    @click="addQuestion(cIdx, kIdx)"
+                                                    class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                                                + Tambah Pertanyaan
+                                            </button>
+                                        </div>
+
+                                        <div class="space-y-2">
+                                            <template x-for="(q, qIdx) in crit.questions" :key="qIdx">
+                                                <div class="flex items-start gap-2">
+                                                    <span class="text-xs font-bold text-slate-400 pt-1.5 w-5 shrink-0" x-text="(qIdx + 1) + '.'"></span>
+                                                    <div class="flex-1 space-y-1">
+                                                        <input type="hidden"
+                                                               :name="`components[${cIdx}][criteria][${kIdx}][questions][${qIdx}][is_auto_generated]`"
+                                                               :value="q.is_auto_generated ? '1' : '0'">
+                                                        <textarea rows="1"
+                                                                  data-autoresize
+                                                                  :name="`components[${cIdx}][criteria][${kIdx}][questions][${qIdx}][question_text]`"
+                                                                  x-model="q.question_text"
+                                                                  x-init="$nextTick(() => autoResize($el))"
+                                                                  @input="autoResize($el)"
+                                                                  @resize.window="autoResize($el)"
+                                                                  required
+                                                                  placeholder="Masukkan pertanyaan penilaian..."
+                                                                  class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs leading-relaxed resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-slate-400"></textarea>
+                                                        <template x-if="q.is_auto_generated">
+                                                            <span class="inline-block text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded">
+                                                                Dibuat Otomatis dari Dokumen (Dapat Diedit)
+                                                            </span>
+                                                        </template>
+                                                    </div>
+                                                    <button type="button"
+                                                            x-show="crit.questions.length > 1"
+                                                            @click="removeQuestion(cIdx, kIdx, qIdx)"
+                                                            title="Hapus Pertanyaan"
+                                                            class="p-1.5 text-slate-400 hover:text-rose-600 rounded-md text-xs font-bold cursor-pointer">
+                                                        &times;
+                                                    </button>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <button type="button"
+                                    @click="addCriterion(cIdx)"
+                                    class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer shadow-2xs">
+                                + Tambah Kriteria di Komponen Ini
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Final Action Footer -->
+            <div class="modern-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/95 sticky bottom-4 z-20 shadow-md border border-slate-200">
+                <div class="text-xs text-slate-600">
+                    <p class="font-bold text-slate-900">Siap untuk disahkan?</p>
+                    <p class="text-[11px] text-slate-500">Setelah disahkan, aturan otomatis menjadi pedoman aktif Operator &amp; dasar kalkulasi prediksi SAW.</p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                    <button type="submit"
+                            name="action"
+                            value="save_draft"
+                            class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
+                        Simpan Perubahan Draft
+                    </button>
+                    <button type="submit"
+                            name="action"
+                            value="save_and_activate"
+                            data-confirm="Sahkan dan aktifkan pedoman BAN-PDM ini sekarang? Aturan aktif sebelumnya pada jenjang ini otomatis masuk ke Riwayat Aturan."
+                            data-confirm-title="Sahkan &amp; Aktifkan Pedoman"
+                            data-confirm-button="Ya, Sahkan &amp; Aktifkan"
+                            data-confirm-variant="success"
+                            class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer">
+                        Sahkan &amp; Aktifkan Pedoman
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+@endsection

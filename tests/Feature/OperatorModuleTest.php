@@ -1,0 +1,818 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\DocumentStatus;
+use App\Enums\Jenjang;
+use App\Enums\RegulationScope;
+use App\Enums\RegulationStatus;
+use App\Enums\UserRole;
+use App\Models\AccreditationDocument;
+use App\Models\AccreditationPrediction;
+use App\Models\ArchiveFile;
+use App\Models\ArchiveFolder;
+use App\Models\AssessmentRegulation;
+use App\Models\OperatorAssignment;
+use App\Models\SchoolUnit;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+use ZipArchive;
+
+class OperatorModuleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createAdmin(): User
+    {
+        return User::factory()->create([
+            'name' => 'Admin Yayasan',
+            'email' => 'admin.optest@putraharapan.sch.id',
+            'password' => Hash::make('password'),
+            'role' => UserRole::Admin,
+            'jenjang' => null,
+            'is_active' => true,
+        ]);
+    }
+
+    private function createOperator(Jenjang $jenjang, string $emailPrefix): User
+    {
+        return User::factory()->create([
+            'name' => 'Operator '.$jenjang->label(),
+            'email' => $emailPrefix.'@putraharapan.sch.id',
+            'password' => Hash::make('password'),
+            'role' => UserRole::Operator,
+            'jenjang' => $jenjang,
+            'school_name' => $jenjang->label().' Putra Harapan',
+            'is_active' => true,
+        ]);
+    }
+
+    private function createActiveDasmenRegulation(User $admin): array
+    {
+        $regulation = AssessmentRegulation::create([
+            'title' => 'IA 2024 DASMEN Versi Uji',
+            'regulation_number' => 'Kepmendikbudristek No. 246/O/2024',
+            'year' => 2025,
+            'jenjang' => RegulationScope::Dasmen->value,
+            'input_mode' => 'upload',
+            'scoring_rules' => ['grade_a_min' => 91, 'grade_b_min' => 81, 'grade_c_min' => 71],
+            'status' => RegulationStatus::Active,
+            'is_active' => true,
+            'uploaded_by' => $admin->id,
+            'approved_at' => now(),
+            'approved_by' => $admin->id,
+        ]);
+
+        // 2 Components, 2 Criteria each -> Equal Weighting 0.2500
+        $comp1 = $regulation->components()->create(['code' => 'K-1', 'name' => 'Kinerja Pendidik', 'sort_order' => 1]);
+        $c1 = $comp1->criteria()->create(['code' => 'C1', 'title' => 'Dukungan sosial emosional', 'weight' => 0.2500, 'required_document_note' => 'Modul Ajar & Observasi', 'sort_order' => 1]);
+        $q1 = $c1->questions()->create(['question_text' => 'Apakah terjadi percakapan bermakna?', 'scale_1_label' => 'Kurang', 'scale_2_label' => 'Cukup Baik', 'scale_3_label' => 'Baik', 'scale_4_label' => 'Sangat Baik', 'sort_order' => 1]);
+        $c2 = $comp1->criteria()->create(['code' => 'C2', 'title' => 'Suasana kelas aman & nyaman', 'weight' => 0.2500, 'required_document_note' => 'Kesepakatan Kelas', 'sort_order' => 2]);
+        $q2 = $c2->questions()->create(['question_text' => 'Apakah kesepakatan kelas dibuat bersama?', 'scale_1_label' => 'Kurang', 'scale_2_label' => 'Cukup Baik', 'scale_3_label' => 'Baik', 'scale_4_label' => 'Sangat Baik', 'sort_order' => 1]);
+
+        $comp2 = $regulation->components()->create(['code' => 'K-2', 'name' => 'Kepemimpinan Sekolah', 'sort_order' => 2]);
+        $c3 = $comp2->criteria()->create(['code' => 'C3', 'title' => 'Budaya refleksi dan supervisi', 'weight' => 0.2500, 'required_document_note' => 'Dokumen Supervisi Kepala Sekolah', 'sort_order' => 1]);
+        $q3 = $c3->questions()->create(['question_text' => 'Apakah supervisi dilakukan berkala?', 'scale_1_label' => 'Kurang', 'scale_2_label' => 'Cukup Baik', 'scale_3_label' => 'Baik', 'scale_4_label' => 'Sangat Baik', 'sort_order' => 1]);
+        $c4 = $comp2->criteria()->create(['code' => 'C4', 'title' => 'Pengelolaan anggaran RKAS transparan', 'weight' => 0.2500, 'required_document_note' => 'Dokumen RKAS & Laporan Keuangan', 'sort_order' => 2]);
+        $q4 = $c4->questions()->create(['question_text' => 'Apakah anggaran selaras dengan RKT?', 'scale_1_label' => 'Kurang', 'scale_2_label' => 'Cukup Baik', 'scale_3_label' => 'Baik', 'scale_4_label' => 'Sangat Baik', 'sort_order' => 1]);
+
+        return [
+            'regulation' => $regulation,
+            'criteria' => [$c1, $c2, $c3, $c4],
+            'questions' => [$q1, $q2, $q3, $q4],
+        ];
+    }
+
+    public function test_sd_operator_renders_red_logo_and_drive_is_strictly_isolated_from_other_operators_and_admin(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.drive');
+        $smaOperator = $this->createOperator(Jenjang::Sma, 'sma.drive');
+
+        // SD operator dashboard loads with SD red logo & theme
+        $this->actingAs($sdOperator)->get(route('operator.dashboard'))
+            ->assertStatus(200)
+            ->assertSee('logo-sd-putra-harapan.jpg')
+            ->assertSee('#DC2626');
+
+        // Admin MUST NOT have access to Operator's raw private Drive (403)
+        $this->actingAs($admin)->get(route('operator.drive.index'))->assertStatus(403);
+
+        // SD creates folder & uploads private archive file
+        $this->actingAs($sdOperator)->post(route('operator.drive.folders.store'), [
+            'name' => 'Arsip Internal SD Rahasia',
+            'description' => 'Dokumen mentah SD',
+        ])->assertRedirect(route('operator.drive.index'));
+
+        $sdFolder = ArchiveFolder::where('user_id', $sdOperator->id)->firstOrFail();
+
+        $this->actingAs($sdOperator)->post(route('operator.drive.files.store'), [
+            'archive_folder_id' => $sdFolder->id,
+            'title' => 'Draft RPP SD Internal',
+            'file' => UploadedFile::fake()->createWithContent('rpp-sd.pdf', '%PDF-1.4 SD'),
+        ])->assertRedirect(route('operator.drive.index', ['folder' => $sdFolder->id]));
+
+        $sdFile = ArchiveFile::where('user_id', $sdOperator->id)->firstOrFail();
+
+        // SMA operator cannot see SD files in their Drive, nor access/preview/download/delete SD folder or file!
+        $this->actingAs($smaOperator)->get(route('operator.drive.index'))
+            ->assertStatus(200)
+            ->assertDontSee('Arsip Internal SD Rahasia')
+            ->assertDontSee('Draft RPP SD Internal');
+
+        $this->actingAs($smaOperator)->get(route('operator.drive.index', ['folder' => $sdFolder->id]))->assertStatus(403);
+        $this->actingAs($smaOperator)->get(route('operator.drive.files.preview', $sdFile))->assertStatus(403);
+        $this->actingAs($smaOperator)->get(route('operator.drive.files.download', $sdFile))->assertStatus(403);
+        $this->actingAs($smaOperator)->delete(route('operator.drive.files.destroy', $sdFile))->assertStatus(403);
+        $this->actingAs($smaOperator)->delete(route('operator.drive.folders.destroy', $sdFolder))->assertStatus(403);
+
+        // Owner SD CAN preview & download their own file
+        $this->actingAs($sdOperator)->get(route('operator.drive.files.download', $sdFile))->assertStatus(200);
+    }
+
+    public function test_guided_sequential_wizard_async_admin_verification_suggestions_and_in_place_history_repair(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.pred');
+        $smaOperator = $this->createOperator(Jenjang::Sma, 'sma.pred');
+        $setup = $this->createActiveDasmenRegulation($admin);
+        [$c1, $c2, $c3, $c4] = $setup['criteria'];
+        [$q1, $q2, $q3, $q4] = $setup['questions'];
+
+        // SD has a private Drive file ready to attach during Step 1
+        $driveFile = ArchiveFile::create([
+            'user_id' => $sdOperator->id,
+            'title' => 'Kesepakatan Kelas dari Drive SD',
+            'file_path' => 'drive/'.$sdOperator->id.'/kesepakatan.pdf',
+            'file_name' => 'kesepakatan.pdf',
+            'file_extension' => 'pdf',
+            'file_size' => 512,
+        ]);
+        Storage::disk('local')->put($driveFile->file_path, '%PDF-1.4 ARCHIVE');
+
+        // 1. Start prediction wizard
+        $startRes = $this->actingAs($sdOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Akreditasi SD Putra Harapan 2025',
+            'academic_year' => '2025/2026',
+        ]);
+        $prediction = AccreditationPrediction::where('user_id', $sdOperator->id)->firstOrFail();
+        $startRes->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]));
+
+        // Sequential Lock Check: Cannot skip directly to Component 2 docs or Component 1 Questions before Component 1 docs
+        $this->actingAs($sdOperator)
+            ->get(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]))
+            ->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]));
+
+        $this->actingAs($sdOperator)
+            ->get(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]))
+            ->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]));
+
+        // 2. Upload MULTIPLE files to Component 1 (2 direct uploads + 1 Private Drive Archive) -> goes to Questions Component 1!
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'files' => [
+                UploadedFile::fake()->createWithContent('modul-ajar-1.pdf', '%PDF-1.4 C1'),
+                UploadedFile::fake()->createWithContent('jurnal-refleksi.pdf', '%PDF-1.4 J1'),
+            ],
+            'archive_ids' => [
+                $driveFile->id,
+            ],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+        $this->assertEquals(3, AccreditationDocument::where('prediction_id', $prediction->id)->where('regulation_component_id', $c1->regulation_component_id)->count());
+
+        // Sequential Lock Check: STILL cannot skip to Component 2 Docs until Component 1 Questions (1-4) are answered!
+        $this->actingAs($sdOperator)
+            ->get(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]))
+            ->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+        // Verify SMA cannot access SD's prediction session
+        $this->actingAs($smaOperator)->get(route('operator.predictions.show', $prediction))->assertStatus(403);
+
+        // 3. Answer Questions Component 1 (ratings: q1=4, q2=4) -> unlocks & advances to Component 2 Documents Upload!
+        $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 1,
+            'answers' => [
+                $q1->id => 4,
+                $q2->id => 4,
+            ],
+        ])->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]));
+
+        // 4. Upload multiple files to Component 2 -> advances to Component 2 Questions
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 2,
+            'files' => [
+                UploadedFile::fake()->createWithContent('supervisi-c3.pdf', '%PDF-1.4 C3'),
+                UploadedFile::fake()->createWithContent('rkas-c4.pdf', '%PDF-1.4 C4'),
+            ],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 2]));
+
+        // 5. Answer Questions Component 2 (ratings: q3=2, q4=3 -> avg=(1 + 1 + 0.5 + 0.75)*0.25*100 = 81.25% -> B Baik)
+        // Completes SAW Calculation immediately WITHOUT waiting on Admin, AND syncs async to Admin!
+        $calcResponse = $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 2,
+            'answers' => [
+                $q3->id => 2,
+                $q4->id => 3,
+            ],
+        ]);
+        $calcResponse->assertRedirect(route('operator.predictions.show', $prediction));
+
+        $prediction->refresh();
+        $this->assertSame('calculated', $prediction->status);
+        $this->assertEquals(81.25, (float) $prediction->final_score);
+        $this->assertSame('B (Baik)', $prediction->predicted_grade);
+        $this->assertSame('IA 2024 DASMEN Versi Uji', $prediction->regulation_title_snapshot);
+        $this->assertSame(2025, $prediction->regulation_year_snapshot);
+        $this->assertNotEmpty($prediction->recommendations['items'] ?? []);
+
+        // Verify Async Sync sent all 5 component documents (is_for_prediction=true) & Notification to Admin
+        $this->assertEquals(5, AccreditationDocument::where('prediction_id', $prediction->id)->where('is_for_prediction', true)->count());
+        $this->assertGreaterThanOrEqual(1, $admin->fresh()->unreadNotifications()->count());
+
+        // Check History lists guideline version/year and SAW result
+        $this->actingAs($sdOperator)->get(route('operator.predictions.history'))
+            ->assertStatus(200)
+            ->assertSee('Simulasi Akreditasi SD Putra Harapan 2025')
+            ->assertSee('IA 2024 DASMEN Versi Uji')
+            ->assertSee('Tahun 2025');
+
+        // 6. Admin verifies Component 2 document: Revisi MUST require feedback admin_notes!
+        $comp2Doc = AccreditationDocument::where('prediction_id', $prediction->id)
+            ->where('regulation_component_id', $c3->regulation_component_id)
+            ->firstOrFail();
+
+        $this->actingAs($admin)->patch(route('admin.monitoring.update-status', $comp2Doc), [
+            'status' => DocumentStatus::Revisi->value,
+            'admin_notes' => '',
+        ])->assertSessionHasErrors('admin_notes');
+
+        $this->actingAs($admin)->patch(route('admin.monitoring.update-status', $comp2Doc), [
+            'status' => DocumentStatus::Revisi->value,
+            'admin_notes' => 'Mohon lengkapi lembar tanda tangan supervisi kepala sekolah pada berkas Komponen 2.',
+        ])->assertRedirect(route('admin.monitoring.show', $comp2Doc));
+
+        // Verify Operator SD received notification & prediction sync status updated to has_revision
+        $this->assertSame('has_revision', $prediction->fresh()->admin_sync_status);
+        $this->assertGreaterThanOrEqual(1, $sdOperator->fresh()->unreadNotifications()->count());
+
+        // 7. In-Place Repair on History #1 (Component 2): delete revised doc, upload fixed doc & recalculate -> updates SAME Riwayat #1!
+        $this->actingAs($sdOperator)
+            ->delete(route('operator.predictions.document-destroy', ['prediction' => $prediction, 'document' => $comp2Doc]))
+            ->assertRedirect();
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 2,
+            'after_action' => 'recalculate',
+            'files' => [
+                UploadedFile::fake()->createWithContent('supervisi-comp2-revisi.pdf', '%PDF-1.4 C3-FIXED'),
+            ],
+        ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+        // Ensure NO duplicate Riwayat record was created
+        $this->assertEquals(1, AccreditationPrediction::where('user_id', $sdOperator->id)->count());
+
+        // Operator also upgrades Q3 rating from 2 -> 4 -> score rises from 81.25% (B) to 93.75% (A Unggul) on same Riwayat #1!
+        $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 2,
+            'after_action' => 'calculate',
+            'answers' => [
+                $q3->id => 4,
+                $q4->id => 3,
+            ],
+        ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+        $prediction->refresh();
+        $this->assertEquals(93.75, (float) $prediction->final_score);
+        $this->assertSame('A (Unggul)', $prediction->predicted_grade);
+        $this->assertEquals(1, AccreditationPrediction::where('user_id', $sdOperator->id)->count());
+    }
+
+    public function test_in_system_file_preview_supports_documents_photos_and_blocks_new_tab_links(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.preview@putraharapan.sch.id');
+        $smpOperator = $this->createOperator(Jenjang::Smp, 'smp.preview@putraharapan.sch.id');
+
+        // Build real minimal valid DOCX & XLSX binary contents for structured inline modal preview
+        $docxTmp = tempnam(sys_get_temp_dir(), 'docx_test_').'.docx';
+        $zipDocx = new ZipArchive;
+        $zipDocx->open($docxTmp, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zipDocx->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>');
+        $zipDocx->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Laporan Supervisi Akademik SD</w:t></w:r></w:p></w:body></w:document>');
+        $zipDocx->close();
+        $docxContent = (string) file_get_contents($docxTmp);
+        @unlink($docxTmp);
+
+        $xlsxTmp = tempnam(sys_get_temp_dir(), 'xlsx_test_').'.xlsx';
+        $zipXlsx = new ZipArchive;
+        $zipXlsx->open($xlsxTmp, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zipXlsx->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?><workbook><sheets><sheet name="RekapNilai" sheetId="1"/></sheets></workbook>');
+        $zipXlsx->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8"?><worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Aspek</t></is></c><c r="B1"><v>95</v></c></row></sheetData></worksheet>');
+        $zipXlsx->close();
+        $xlsxContent = (string) file_get_contents($xlsxTmp);
+        @unlink($xlsxTmp);
+
+        $pngHeader = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc`\x00\x00\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82";
+
+        // 1. Upload DOCX, XLSX, TXT, and Photo PNG to SD Operator Drive
+        $this->actingAs($sdOperator)->post(route('operator.drive.files.store'), [
+            'title' => 'Laporan Supervisi',
+            'file' => UploadedFile::fake()->createWithContent('supervisi.docx', $docxContent),
+        ])->assertRedirect();
+
+        $this->actingAs($sdOperator)->post(route('operator.drive.files.store'), [
+            'title' => 'Rekap Nilai Excel',
+            'file' => UploadedFile::fake()->createWithContent('rekap.xlsx', $xlsxContent),
+        ])->assertRedirect();
+
+        $this->actingAs($sdOperator)->post(route('operator.drive.files.store'), [
+            'title' => 'Foto Dokumentasi Kelas',
+            'file' => UploadedFile::fake()->createWithContent('kegiatan.png', $pngHeader),
+        ])->assertRedirect();
+
+        $docxFile = ArchiveFile::where('user_id', $sdOperator->id)->where('file_extension', 'docx')->firstOrFail();
+        $xlsxFile = ArchiveFile::where('user_id', $sdOperator->id)->where('file_extension', 'xlsx')->firstOrFail();
+        $pngFile = ArchiveFile::where('user_id', $sdOperator->id)->where('file_extension', 'png')->firstOrFail();
+
+        // Drive page uses in-system modal dispatch and must NOT have target="_blank"
+        $this->actingAs($sdOperator)->get(route('operator.drive.index'))
+            ->assertStatus(200)
+            ->assertSee('open-file-preview')
+            ->assertDontSee('target="_blank"', false);
+
+        // Owner CAN preview structured DOCX, XLSX, PNG in-system, and download via ?download=1
+        $this->actingAs($sdOperator)->getJson(route('operator.drive.files.preview', $docxFile).'?structured=1')
+            ->assertStatus(200)
+            ->assertJsonPath('mode', 'document')
+            ->assertJsonPath('blocks.0.text', 'Laporan Supervisi Akademik SD');
+
+        $this->actingAs($sdOperator)->getJson(route('operator.drive.files.preview', $xlsxFile).'?structured=1')
+            ->assertStatus(200)
+            ->assertJsonPath('mode', 'table')
+            ->assertJsonPath('sheets.0.name', 'RekapNilai')
+            ->assertJsonPath('sheets.0.rows.0.0', 'Aspek');
+
+        $this->actingAs($sdOperator)->get(route('operator.drive.files.preview', $pngFile))
+            ->assertStatus(200)
+            ->assertHeader('Content-Disposition', 'inline; filename="kegiatan.png"');
+
+        // Other unit & Admin remain strictly forbidden (403) on Drive structured preview too
+        $this->actingAs($smpOperator)->getJson(route('operator.drive.files.preview', $docxFile).'?structured=1')->assertStatus(403);
+        $this->actingAs($admin)->getJson(route('operator.drive.files.preview', $docxFile).'?structured=1')->assertStatus(403);
+
+        // 2. Prediction Documents, Questions, History Show, and Admin Monitoring/Regulation pages render zero target="_blank"
+        $reg = AssessmentRegulation::create([
+            'title' => 'Pedoman Uji Pratinjau',
+            'year' => 2025,
+            'jenjang' => RegulationScope::Dasmen->value,
+            'input_mode' => 'upload',
+            'file_path' => 'regulations/uji.pdf',
+            'file_name' => 'uji.pdf',
+            'file_extension' => 'pdf',
+            'file_size' => 128,
+            'status' => RegulationStatus::Active,
+            'is_active' => true,
+            'uploaded_by' => $admin->id,
+        ]);
+        Storage::disk('local')->put('regulations/uji.pdf', '%PDF-1.4 REG');
+
+        $comp = $reg->components()->create(['code' => 'K-1', 'name' => 'Komponen 1', 'weight' => 100, 'sort_order' => 1]);
+        $crit = $comp->criteria()->create(['code' => 'B-1', 'title' => 'Butir Uji', 'weight' => 1.0, 'sort_order' => 1]);
+        $q1 = $crit->questions()->create(['question_text' => 'Apakah terlaksana?', 'sort_order' => 1]);
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.start'));
+        $prediction = AccreditationPrediction::where('user_id', $sdOperator->id)->firstOrFail();
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'archive_ids' => [$docxFile->id],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+        $predDoc = AccreditationDocument::where('prediction_id', $prediction->id)->firstOrFail();
+
+        $this->actingAs($sdOperator)->get(route('operator.predictions.documents', $prediction))
+            ->assertStatus(200)
+            ->assertSee('open-file-preview')
+            ->assertDontSee('target="_blank"', false);
+
+        $this->actingAs($sdOperator)->get(route('operator.predictions.questions', $prediction))
+            ->assertStatus(200)
+            ->assertSee('open-file-preview')
+            ->assertDontSee('target="_blank"', false);
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 1,
+            'after_action' => 'calculate',
+            'answers' => [$q1->id => 4],
+        ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+        $this->actingAs($sdOperator)->get(route('operator.predictions.show', $prediction))
+            ->assertStatus(200)
+            ->assertSee('open-file-preview')
+            ->assertDontSee('target="_blank"', false);
+
+        // Structured & ?download=1 work on operator prediction document preview
+        $this->actingAs($sdOperator)->getJson(route('operator.predictions.document-preview', ['prediction' => $prediction, 'document' => $predDoc]).'?structured=1')
+            ->assertStatus(200)
+            ->assertJsonPath('mode', 'document')
+            ->assertJsonPath('blocks.0.text', 'Laporan Supervisi Akademik SD');
+
+        $this->actingAs($sdOperator)->get(route('operator.predictions.document-preview', ['prediction' => $prediction, 'document' => $predDoc]).'?download=1')
+            ->assertStatus(200);
+
+        // Admin monitoring & regulation pages render zero target="_blank" and support structured preview
+        $this->actingAs($admin)->get(route('admin.monitoring.show', $predDoc))
+            ->assertStatus(200)
+            ->assertSee('open-file-preview')
+            ->assertDontSee('target="_blank"', false);
+
+        $this->actingAs($admin)->getJson(route('admin.monitoring.preview', $predDoc).'?structured=1')
+            ->assertStatus(200)
+            ->assertJsonPath('mode', 'document')
+            ->assertJsonPath('blocks.0.text', 'Laporan Supervisi Akademik SD');
+
+        $this->actingAs($admin)->get(route('admin.regulations.index'))
+            ->assertStatus(200)
+            ->assertSee('open-file-preview')
+            ->assertDontSee('target="_blank"', false);
+
+        $this->actingAs($admin)->get(route('admin.regulations.review', $reg))
+            ->assertStatus(200)
+            ->assertSee('open-file-preview')
+            ->assertDontSee('target="_blank"', false);
+
+        $this->actingAs($admin)->get(route('admin.regulations.edit', $reg))
+            ->assertStatus(200)
+            ->assertSee('open-file-preview')
+            ->assertDontSee('target="_blank"', false);
+    }
+
+    public function test_school_unit_ownership_restricts_non_sispena_staff_and_preserves_data_across_operator_handover(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $setup = $this->createActiveDasmenRegulation($admin);
+        [$q1, $q2, $q3, $q4] = $setup['questions'];
+
+        // 1. Non-SISPENA Yayasan master teacher (e.g. PPDB staff) CANNOT log into SIAKRE
+        $ppdbTeacher = User::factory()->create([
+            'name' => 'Ahmad Fauzi PPDB',
+            'email' => 'ahmad.ppdb@putraharapan.sch.id',
+            'password' => Hash::make('password'),
+            'role' => UserRole::YayasanStaff,
+            'is_active' => true,
+        ]);
+
+        $this->post('/login', [
+            'email' => $ppdbTeacher->email,
+            'password' => 'password',
+        ])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->actingAs($ppdbTeacher)->get(route('operator.dashboard'))->assertStatus(403);
+        $this->actingAs($ppdbTeacher)->get(route('operator.drive.index'))->assertStatus(403);
+
+        // 2. Admin assigns Guru A (Bu Sari) via Admin Operator CRUD -> creates SchoolUnit SD & active OperatorAssignment
+        $this->actingAs($admin)->post(route('admin.operators.store'), [
+            'name' => 'Ibu Sari, S.Pd',
+            'email' => 'sari.sd@putraharapan.sch.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'jenjang' => Jenjang::Sd->value,
+            'school_name' => 'SD Terpadu Putra Harapan',
+            'npsn' => '20201002',
+            'sispena_account' => 'SISPENA-SD-01',
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.operators.index'));
+
+        $guruA = User::where('email', 'sari.sd@putraharapan.sch.id')->firstOrFail();
+        $sdUnit = SchoolUnit::where('code', Jenjang::Sd->value)->firstOrFail();
+        $this->assertEquals($sdUnit->id, $guruA->school_unit_id);
+
+        // 3. Guru A uploads Drive folder & file AND completes 1 Prediction History for SD unit
+        $this->actingAs($guruA)->post(route('operator.drive.folders.store'), [
+            'name' => 'Arsip Permanen Unit SD',
+        ])->assertRedirect();
+
+        $sdFolder = ArchiveFolder::where('school_unit_id', $sdUnit->id)->firstOrFail();
+
+        $this->actingAs($guruA)->post(route('operator.drive.files.store'), [
+            'archive_folder_id' => $sdFolder->id,
+            'title' => 'SK Pembagian Tugas Guru SD',
+            'file' => UploadedFile::fake()->createWithContent('sk-sd.pdf', '%PDF-1.4 SK-SD'),
+        ])->assertRedirect();
+
+        $sdFile = ArchiveFile::where('school_unit_id', $sdUnit->id)->firstOrFail();
+
+        $this->actingAs($guruA)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Awal Unit SD (Oleh Ibu Sari)',
+        ]);
+        $prediction = AccreditationPrediction::where('school_unit_id', $sdUnit->id)->firstOrFail();
+
+        $this->actingAs($guruA)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'archive_ids' => [$sdFile->id],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+        $this->actingAs($guruA)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 1,
+            'answers' => [$q1->id => 4, $q2->id => 4],
+        ])->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($guruA)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 2,
+            'files' => [UploadedFile::fake()->createWithContent('supervisi-sd.pdf', '%PDF-1.4 SUP')],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($guruA)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 2,
+            'answers' => [$q3->id => 3, $q4->id => 3],
+        ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+        $sdMonitoredDoc = AccreditationDocument::where('prediction_id', $prediction->id)->latest('id')->firstOrFail();
+
+        // 4. Next Year Handover: Admin transfers SD SISPENA responsibility from Guru A to Guru B (Ahmad Fauzi)
+        $this->actingAs($admin)->post(route('admin.operators.handover'), [
+            'school_unit_id' => $sdUnit->id,
+            'handover_mode' => 'existing',
+            'existing_user_id' => $ppdbTeacher->id,
+            'sispena_account' => 'SISPENA-SD-02',
+            'notes' => 'Serah terima operator SISPENA 2026',
+        ])->assertRedirect(route('admin.operators.index'));
+
+        // Guru A's master account STILL exists & remains is_active=true (safe for PPDB/Beasiswa!),
+        // BUT Guru A's SIAKRE assignment is revoked and Guru A can NO LONGER access SIAKRE!
+        $guruA->refresh();
+        $this->assertTrue($guruA->is_active);
+        $this->assertFalse($guruA->hasActiveOperatorAccess());
+        $this->assertDatabaseHas('operator_assignments', [
+            'user_id' => $guruA->id,
+            'school_unit_id' => $sdUnit->id,
+            'is_active' => false,
+        ]);
+
+        $this->post('/logout');
+        auth()->logout();
+
+        $this->post('/login', [
+            'email' => $guruA->email,
+            'password' => 'password123',
+        ])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->actingAs($guruA)->get(route('operator.drive.index'))->assertRedirect(route('login'));
+
+        // Guru B logs in as the new SISPENA Operator for SD and sees ALL SD Drive files & History!
+        $guruB = $ppdbTeacher->fresh();
+        $this->assertTrue($guruB->hasActiveOperatorAccess());
+        $this->assertEquals($sdUnit->id, $guruB->activeUnitId());
+
+        $this->actingAs($guruB)->get(route('operator.drive.index'))
+            ->assertStatus(200)
+            ->assertSee('Arsip Permanen Unit SD');
+
+        $this->actingAs($guruB)->get(route('operator.drive.index', ['folder' => $sdFolder->id]))
+            ->assertStatus(200)
+            ->assertSee('SK Pembagian Tugas Guru SD')
+            ->assertSee('Ibu Sari, S.Pd');
+
+        $this->actingAs($guruB)->get(route('operator.drive.files.download', $sdFile))->assertStatus(200);
+
+        $this->actingAs($guruB)->get(route('operator.predictions.history'))
+            ->assertStatus(200)
+            ->assertSee('Simulasi Awal Unit SD (Oleh Ibu Sari)');
+
+        $this->actingAs($guruB)->get(route('operator.predictions.show', $prediction))
+            ->assertStatus(200)
+            ->assertSee('sk-sd.pdf')
+            ->assertSee('supervisi-sd.pdf');
+
+        // 5. Admin sends Revisi feedback on SD doc -> Notification goes to CURRENT active unit operator (Guru B)!
+        $this->actingAs($admin)->patch(route('admin.monitoring.update-status', $sdMonitoredDoc), [
+            'status' => DocumentStatus::Revisi->value,
+            'admin_notes' => 'Mohon perbarui berkas supervisi terbaru oleh petugas SD baru.',
+        ])->assertRedirect();
+
+        $this->assertGreaterThanOrEqual(1, $guruB->fresh()->unreadNotifications()->count());
+
+        // Another unit (SMA) still gets 403 on SD Drive & Predictions
+        $smaOperator = $this->createOperator(Jenjang::Sma, 'sma.iso@putraharapan.sch.id');
+        $this->actingAs($smaOperator)->get(route('operator.drive.files.download', $sdFile))->assertStatus(403);
+        $this->actingAs($smaOperator)->get(route('operator.predictions.show', $prediction))->assertStatus(403);
+
+        // Clean check: OperatorAssignment active count for SD unit is strictly 1 (Guru B)
+        $this->assertEquals(1, OperatorAssignment::where('school_unit_id', $sdUnit->id)->where('is_active', true)->count());
+    }
+
+    public function test_notifications_sync_with_deleted_documents_and_predictions_without_404(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.notif-sync');
+
+        $setup = $this->createActiveDasmenRegulation($admin);
+        [$q1, $q2, $q3, $q4] = $setup['questions'];
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Notif Sync SD',
+        ]);
+        $prediction = AccreditationPrediction::where('user_id', $sdOperator->id)->firstOrFail();
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'files' => [UploadedFile::fake()->createWithContent('dok-k1.pdf', '%PDF-1.4 K1')],
+        ]);
+        $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 1,
+            'answers' => [$q1->id => 4, $q2->id => 4],
+        ]);
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 2,
+            'files' => [UploadedFile::fake()->createWithContent('dok-k2.pdf', '%PDF-1.4 K2')],
+        ]);
+        $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 2,
+            'answers' => [$q3->id => 4, $q4->id => 4],
+        ]);
+
+        $docK1 = AccreditationDocument::where('prediction_id', $prediction->id)
+            ->where('file_name', 'dok-k1.pdf')
+            ->firstOrFail();
+
+        // Admin reviews docK1 -> Operator receives notification pointing to docK1
+        $this->actingAs($admin)->patch(route('admin.monitoring.update-status', $docK1), [
+            'status' => DocumentStatus::Valid->value,
+            'admin_notes' => 'Berkas disetujui.',
+        ])->assertRedirect();
+
+        $this->assertGreaterThanOrEqual(1, $sdOperator->fresh()->notifications()->count());
+        $this->assertGreaterThanOrEqual(1, $admin->fresh()->notifications()->count());
+
+        // 1. Simulate stale notification pointing to a deleted document (e.g. legacy deleted DB row) -> open MUST NOT 404
+        $staleOpNotif = $sdOperator->notifications()->create([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => \App\Notifications\DocumentVerifiedNotification::class,
+            'data' => [
+                'title' => 'Dokumen Lama Dihapus',
+                'message' => 'Stale doc notification',
+                'document_id' => 999999,
+                'prediction_id' => $prediction->id,
+                'action_url' => route('operator.predictions.show', $prediction->id),
+            ],
+        ]);
+
+        $this->actingAs($sdOperator)
+            ->get(route('notifications.open', $staleOpNotif->id))
+            ->assertRedirect(route('operator.predictions.history'));
+        $this->assertDatabaseMissing('notifications', ['id' => $staleOpNotif->id]);
+
+        // 2. Simulate stale Admin notification pointing to deleted prediction -> Admin dashboard auto-prunes it & open never 404s
+        $staleAdminNotif = $admin->notifications()->create([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => \App\Notifications\PredictionSubmittedNotification::class,
+            'data' => [
+                'title' => 'Simulasi Hilang',
+                'message' => 'Stale prediction notification',
+                'prediction_id' => 888888,
+                'action_url' => '/admin/monitoring/prediksi/888888',
+            ],
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('notifications.open', $staleAdminNotif->id))
+            ->assertRedirect(route('admin.monitoring.index'));
+        $this->assertDatabaseMissing('notifications', ['id' => $staleAdminNotif->id]);
+
+        // 2b. Another stale notification on Admin dashboard is automatically pruned on dashboard render
+        $staleAdminNotif2 = $admin->notifications()->create([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => \App\Notifications\PredictionSubmittedNotification::class,
+            'data' => [
+                'title' => 'Simulasi Hilang Lagi',
+                'message' => 'Auto-prune check',
+                'prediction_id' => 777777,
+                'action_url' => '/admin/monitoring/prediksi/777777',
+            ],
+        ]);
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertStatus(200);
+        $this->assertDatabaseMissing('notifications', ['id' => $staleAdminNotif2->id]);
+
+        // 3. Operator deletes docK1 -> Operator notifications referencing docK1 are pruned immediately
+        $this->actingAs($sdOperator)
+            ->delete(route('operator.predictions.document-destroy', ['prediction' => $prediction, 'document' => $docK1]))
+            ->assertRedirect();
+        $this->assertEquals(0, $sdOperator->fresh()->notifications()->count());
+
+        // 4. Operator permanently deletes prediction -> Admin notifications for that prediction are pruned immediately
+        $this->actingAs($sdOperator)
+            ->delete(route('operator.predictions.destroy', $prediction))
+            ->assertRedirect(route('operator.predictions.history'));
+
+        $this->assertDatabaseMissing('accreditation_predictions', ['id' => $prediction->id]);
+        $this->assertEquals(0, $admin->fresh()->notifications()->count());
+    }
+
+    public function test_operator_history_supports_archive_restore_and_two_step_permanent_delete(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.archive-hist');
+        $smpOperator = $this->createOperator(Jenjang::Smp, 'smp.archive-hist');
+
+        $setup = $this->createActiveDasmenRegulation($admin);
+        [$q1, $q2, $q3, $q4] = $setup['questions'];
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Aktif Utama',
+        ]);
+        $predActive = AccreditationPrediction::where('title', 'Simulasi Aktif Utama')->firstOrFail();
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $predActive), [
+            'component_order' => 1,
+            'files' => [UploadedFile::fake()->createWithContent('aktif-k1.pdf', '%PDF-1.4 A1')],
+        ]);
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Lama Arsip',
+        ]);
+        $predArchive = AccreditationPrediction::where('title', 'Simulasi Lama Arsip')->firstOrFail();
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $predArchive), [
+            'component_order' => 1,
+            'files' => [UploadedFile::fake()->createWithContent('arsip-k1.pdf', '%PDF-1.4 R1')],
+        ]);
+        $archivedDoc = AccreditationDocument::where('prediction_id', $predArchive->id)->firstOrFail();
+        $archivedDocPath = $archivedDoc->file_path;
+        Storage::disk('local')->assertExists($archivedDocPath);
+
+        // History page exposes 2-choice archive/delete UI & permanent delete warning copy
+        $this->actingAs($sdOperator)->get(route('operator.predictions.history'))
+            ->assertStatus(200)
+            ->assertSee('Simulasi Aktif Utama')
+            ->assertSee('Simulasi Lama Arsip')
+            ->assertSee('Arsipkan Simulasi')
+            ->assertSee('Hapus Permanen')
+            ->assertSee('Simulasi yang sudah dihapus permanen tidak akan bisa dipulihkan lagi.');
+
+        // Cross-unit isolation: SMP operator cannot archive/restore/destroy SD prediction
+        $this->actingAs($smpOperator)->patch(route('operator.predictions.archive', $predArchive))->assertStatus(403);
+        $this->actingAs($smpOperator)->patch(route('operator.predictions.restore', $predArchive))->assertStatus(403);
+        $this->actingAs($smpOperator)->delete(route('operator.predictions.destroy', $predArchive))->assertStatus(403);
+
+        // 1. Archive -> removed from active history, still recoverable in Archive tab
+        $this->actingAs($sdOperator)->patch(route('operator.predictions.archive', $predArchive))
+            ->assertRedirect(route('operator.predictions.history'))
+            ->assertSessionHas('success');
+
+        $this->assertNotNull($predArchive->fresh()->archived_at);
+
+        // Consume flash toast and inspect active view collection & HTML list
+        $activeResponse = $this->actingAs($sdOperator)->get(route('operator.predictions.history'));
+        $activeResponse->assertStatus(200);
+        $this->assertEquals(1, $activeResponse->viewData('activeCount'));
+        $this->assertEquals(1, $activeResponse->viewData('archivedCount'));
+        $this->assertNotContains($predArchive->id, $activeResponse->viewData('predictions')->pluck('id')->all());
+
+        // Subsequent clean page load confirms archived title does not appear anywhere in active history list
+        $this->actingAs($sdOperator)->get(route('operator.predictions.history'))
+            ->assertStatus(200)
+            ->assertSee('Simulasi Aktif Utama')
+            ->assertDontSee('Simulasi Lama Arsip');
+
+        $archiveResponse = $this->actingAs($sdOperator)->get(route('operator.predictions.history', ['view' => 'arsip']));
+        $archiveResponse->assertStatus(200)
+            ->assertSee('Simulasi Lama Arsip')
+            ->assertSee('Pulihkan')
+            ->assertDontSee('Simulasi Aktif Utama');
+        $this->assertContains($predArchive->id, $archiveResponse->viewData('predictions')->pluck('id')->all());
+
+        // 2. Restore -> returns to active history cleanly
+        $this->actingAs($sdOperator)->patch(route('operator.predictions.restore', $predArchive))
+            ->assertRedirect(route('operator.predictions.history'));
+
+        $this->assertNull($predArchive->fresh()->archived_at);
+
+        $this->actingAs($sdOperator)->get(route('operator.predictions.history'))
+            ->assertStatus(200)
+            ->assertSee('Simulasi Aktif Utama')
+            ->assertSee('Simulasi Lama Arsip');
+
+        // 3. Re-archive & permanently delete from Archive view -> removes DB rows & local files completely
+        $this->actingAs($sdOperator)->patch(route('operator.predictions.archive', $predArchive));
+        $this->actingAs($sdOperator)->delete(route('operator.predictions.destroy', $predArchive), [
+            'from_view' => 'arsip',
+        ])->assertRedirect(route('operator.predictions.history', ['view' => 'arsip']));
+
+        $this->assertDatabaseMissing('accreditation_predictions', ['id' => $predArchive->id]);
+        $this->assertDatabaseMissing('accreditation_documents', ['id' => $archivedDoc->id]);
+        Storage::disk('local')->assertMissing($archivedDocPath);
+    }
+}
