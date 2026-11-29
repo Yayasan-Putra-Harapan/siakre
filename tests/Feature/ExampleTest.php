@@ -14,6 +14,11 @@ class ExampleTest extends TestCase
         $response = $this->get('/');
 
         $response->assertRedirect(route('login'));
-        $this->get('/login')->assertStatus(200);
+        $this->get('/login')
+            ->assertStatus(200)
+            ->assertSee('Yayasan Putra Harapan')
+            ->assertSee('Lembaga Pengembangan Anak')
+            ->assertSee('logo-putra-harapan.png')
+            ->assertDontSee('logo-sd-putra-harapan.jpg');
     }
 }
