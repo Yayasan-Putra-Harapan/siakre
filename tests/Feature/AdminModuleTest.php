@@ -562,4 +562,61 @@ class AdminModuleTest extends TestCase
             'regulation_number' => 'SK-INVALID-01',
         ]);
     }
+
+    public function test_admin_can_view_and_update_profile_and_password(): void
+    {
+        $admin = $this->createAdmin();
+        $operator = $this->createOperator(Jenjang::Sd);
+
+        // Operator cannot access admin profile page
+        $this->actingAs($operator)->get(route('admin.profile.edit'))->assertStatus(403);
+
+        // Navbar dropdown points to Profil Saya and removes redundant Kelola Akun Operator link
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertStatus(200)
+            ->assertSee(route('admin.profile.edit'))
+            ->assertDontSee('Kelola Akun Operator');
+
+        // Admin can view profile page
+        $this->actingAs($admin)->get(route('admin.profile.edit'))
+            ->assertStatus(200)
+            ->assertSee('Profil Saya')
+            ->assertSee($admin->email);
+
+        // Reject duplicate email belonging to another user
+        $this->actingAs($admin)->put(route('admin.profile.update'), [
+            'name' => 'Admin Updated',
+            'email' => $operator->email,
+            'phone' => '08111222333',
+        ])->assertSessionHasErrors('email');
+
+        // Successfully update basic profile
+        $this->actingAs($admin)->put(route('admin.profile.update'), [
+            'name' => 'Administrator Utama',
+            'email' => 'admin.utama@putraharapan.sch.id',
+            'phone' => '081299988877',
+        ])->assertRedirect(route('admin.profile.edit'));
+
+        $admin->refresh();
+        $this->assertSame('Administrator Utama', $admin->name);
+        $this->assertSame('admin.utama@putraharapan.sch.id', $admin->email);
+        $this->assertSame('081299988877', $admin->phone);
+
+        // Reject password update with wrong current password
+        $this->actingAs($admin)->put(route('admin.profile.password'), [
+            'current_password' => 'wrong-password',
+            'password' => 'newsecure123',
+            'password_confirmation' => 'newsecure123',
+        ])->assertSessionHasErrors('current_password');
+
+        // Successfully update password with valid current password
+        $this->actingAs($admin)->put(route('admin.profile.password'), [
+            'current_password' => 'password',
+            'password' => 'newsecure123',
+            'password_confirmation' => 'newsecure123',
+        ])->assertRedirect(route('admin.profile.edit'));
+
+        $admin->refresh();
+        $this->assertTrue(Hash::check('newsecure123', $admin->password));
+    }
 }

@@ -18,7 +18,7 @@
                 @php
                     $scope = $jenjang->regulationScope();
                 @endphp
-                <label class="relative flex flex-col items-center justify-between p-3 rounded-xl border cursor-pointer transition text-center hover:bg-slate-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/40 has-[:checked]:ring-1 has-[:checked]:ring-blue-600 border-slate-200">
+                <label class="relative flex flex-col items-center justify-between p-3 rounded-xl border cursor-pointer transition text-center hover:bg-[#F5F8FE] has-[:checked]:border-[#2563EB] has-[:checked]:bg-[#EEF4FF] has-[:checked]:ring-1 has-[:checked]:ring-[#2563EB] border-[#DCE5F6]">
                     <input type="radio"
                            name="jenjang"
                            value="{{ $jenjang->value }}"
@@ -49,7 +49,7 @@
                    value="{{ old('name', $isEdit ? $operator->name : '') }}"
                    required
                    placeholder="Contoh: Budi Santoso, S.Pd"
-                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#C9DCFE] transition">
             @error('name')
                 <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
             @enderror
@@ -65,7 +65,7 @@
                    value="{{ old('email', $isEdit ? $operator->email : '') }}"
                    required
                    placeholder="operator.sd@putraharapan.sch.id"
-                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#C9DCFE] transition">
             @error('email')
                 <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
             @enderror
@@ -84,7 +84,7 @@
                    value="{{ old('school_name', $isEdit ? $operator->school_name : '') }}"
                    required
                    placeholder="Contoh: SD Putra Harapan"
-                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#C9DCFE] transition">
             @error('school_name')
                 <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
             @enderror
@@ -99,7 +99,7 @@
                    id="npsn"
                    value="{{ old('npsn', $isEdit ? $operator->npsn : '') }}"
                    placeholder="Contoh: 20201002"
-                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#C9DCFE] transition">
             @error('npsn')
                 <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
             @enderror
@@ -117,7 +117,7 @@
                    id="phone"
                    value="{{ old('phone', $isEdit ? $operator->phone : '') }}"
                    placeholder="081234567890"
-                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#C9DCFE] transition">
             @error('phone')
                 <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
             @enderror
@@ -132,7 +132,7 @@
                    id="sispena_account"
                    value="{{ old('sispena_account', $isEdit ? $operator->activeOperatorAssignment?->sispena_account : '') }}"
                    placeholder="Contoh: SISPENA-20201002"
-                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#C9DCFE] transition">
             @error('sispena_account')
                 <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
             @enderror
@@ -156,7 +156,7 @@
                        id="password"
                        @unless($isEdit) required @endunless
                        placeholder="{{ $isEdit ? 'Kosongkan jika tidak diubah' : 'Minimal 8 karakter' }}"
-                       class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+                       class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#C9DCFE] transition">
                 @error('password')
                     <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
                 @enderror
@@ -171,31 +171,31 @@
                        id="password_confirmation"
                        @unless($isEdit) required @endunless
                        placeholder="Ulangi kata sandi"
-                       class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-3 focus:ring-blue-100 transition">
+                       class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#C9DCFE] transition">
             </div>
         </div>
     </div>
 
     <!-- Status Aktif -->
-    <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+    <div class="p-3.5 rounded-xl bg-[#EEF4FF]/60 border border-[#C9DCFE]">
         <label class="inline-flex items-center gap-2.5 cursor-pointer">
             <input type="checkbox"
                    name="is_active"
                    value="1"
-                   class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
+                   class="w-4 h-4 rounded text-[#2563EB] focus:ring-[#2563EB] border-[#B2CCFD]"
                    @checked(old('is_active', $isEdit ? $operator->is_active : true))>
-            <span class="text-xs font-medium text-slate-700">Aktifkan akun operator ini untuk mengakses sistem</span>
+            <span class="text-xs font-semibold text-[#051847]">Aktifkan akun operator ini untuk mengakses sistem</span>
         </label>
     </div>
 
     <!-- Action Buttons -->
-    <div class="pt-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+    <div class="pt-4 border-t border-[#DCE5F6] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
         <a href="{{ route('admin.operators.index') }}"
-           class="w-full sm:w-auto text-center px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-xs transition">
+           class="w-full sm:w-auto text-center px-4 py-2 rounded-xl border border-[#DCE5F6] text-slate-700 hover:bg-[#F5F8FE] font-semibold text-xs transition">
             Batal
         </a>
         <button type="submit"
-                class="w-full sm:w-auto px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition cursor-pointer">
+                class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs shadow-sm shadow-[#2563EB]/25 transition cursor-pointer">
             {{ $isEdit ? 'Simpan Perubahan Akun' : 'Buat Akun Operator' }}
         </button>
     </div>

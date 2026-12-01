@@ -17,138 +17,47 @@
      }"
      class="space-y-6">
 
-    <!-- Editorial Hero Showcase: Personil & Tim Operator SISPENA (Direct Leopold's Inspired Dynamic Visual) -->
-    <section class="editorial-hero grid grid-cols-1 lg:grid-cols-12 gap-0 border border-[#E8E4DC] overflow-hidden shadow-sm">
-        <!-- Left Side: Editorial Typography & Actions -->
-        <div class="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between bg-white space-y-6 relative z-10">
-            <div class="space-y-4">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#EBF8FD] text-[#00A2E9] border border-[#B9E3F8]">
-                        <span class="w-2 h-2 rounded-full bg-[#00A2E9] animate-pulse"></span>
-                        Pusat Tata Kelola &amp; Delegasi Personil
-                    </span>
-                    <span class="text-xs text-slate-400 font-mono">{{ $schoolUnits->count() }} Satuan Pendidikan &bull; {{ $operators->total() }} Akun</span>
-                </div>
-
-                <h1 class="font-editorial text-3xl sm:text-4xl font-bold text-[#0B2545] leading-tight tracking-tight">
-                    Unit Sekolah &amp; Personil Operator SISPENA
-                </h1>
-
-                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl">
-                    Kelola delegasi penanggung jawab akreditasi untuk 6 satuan pendidikan Yayasan Putra Harapan (TPA, PAUD, TK, SD, SMP, SMA). Dilengkapi fitur <strong>Serah Terima PIC</strong> yang aman agar riwayat berkas dan simulasi SAW tetap utuh tanpa risiko mutasi data.
-                </p>
+    <!-- Clean Top Header Card -->
+    <section class="modern-card p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]">
+                    <span class="w-2 h-2 rounded-full bg-[#2563EB] animate-pulse"></span>
+                    Pusat Tata Kelola &amp; Delegasi Personil
+                </span>
+                <span class="text-xs text-slate-400 font-mono">{{ $schoolUnits->count() }} Satuan Pendidikan &bull; {{ $operators->total() }} Akun</span>
             </div>
 
-            <div class="pt-2">
-                <div class="flex flex-wrap items-center gap-3">
-                    <a href="{{ route('admin.operators.create') }}"
-                       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B2545] hover:bg-[#081D36] text-white font-semibold text-xs shadow-2xs transition hover:-translate-y-0.5 duration-200">
-                        <svg class="w-3.5 h-3.5 text-[#00A2E9]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                        </svg>
-                        <span>Buat Akun Operator</span>
-                    </a>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#051847] leading-tight tracking-tight">
+                Unit Sekolah &amp; <span class="adm-text-gradient">Operator SISPENA</span>
+            </h1>
 
-                    <a href="#daftar-unit"
-                       class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E2DDD5] bg-[#FAF8F5] hover:bg-[#F3EFE9] text-[#0B2545] font-semibold text-xs shadow-2xs transition hover:-translate-y-0.5 duration-200">
-                        <svg class="w-3.5 h-3.5 text-[#00A2E9]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                        </svg>
-                        <span>Lihat 6 Satuan Pendidikan</span>
-                    </a>
-                </div>
-            </div>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+                Kelola delegasi penanggung jawab akreditasi untuk 6 satuan pendidikan Yayasan Putra Harapan (TPA, PAUD, TK, SD, SMP, SMA). Gunakan <strong>Serah Terima PIC</strong> bila terjadi pergantian operator agar berkas unit tetap aman.
+            </p>
         </div>
 
-        <!-- Right Side: Dynamic Educator & Personnel Visual Console -->
-        <div class="lg:col-span-5 bg-gradient-to-br from-[#FDFCFB] via-[#F6F3EE] to-[#EAE3D9] border-t lg:border-t-0 lg:border-l border-[#E8E4DC] p-6 sm:p-8 flex flex-col items-center justify-center relative overflow-hidden select-none">
-            <!-- Subtle Radial Aura -->
-            <div class="absolute inset-0 bg-radial from-[#00A2E9]/10 via-transparent to-transparent pointer-events-none animate-pulse-glow"></div>
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <a href="{{ route('admin.operators.create') }}"
+               class="btn-sheen inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs shadow-md shadow-[#2563EB]/25 transition hover:-translate-y-0.5 duration-200">
+                <svg class="w-4 h-4 text-[#C9DCFE]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                </svg>
+                <span>Buat Akun Operator</span>
+            </a>
 
-            <div class="relative z-10 w-full max-w-sm space-y-4">
-                <!-- Personil Team Card -->
-                <div class="bg-white/95 backdrop-blur-md rounded-2xl p-5 border border-[#E8E4DC] shadow-lg transition-all duration-300 hover:shadow-xl">
-                    <div class="flex items-center justify-between pb-3 border-b border-[#F1ECE5]">
-                        <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <span class="text-xs font-bold text-[#0B2545] tracking-wide uppercase">Tim Pengelola Akreditasi</span>
-                        </div>
-                        <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAF8F5] text-slate-600 border border-[#E8E4DC]">
-                            Yayasan Putra Harapan
-                        </span>
-                    </div>
-
-                    <!-- Stacked Avatar & Personnel Role Cluster -->
-                    <div class="py-4 space-y-3">
-                        <!-- Role 1: Administrator Yayasan -->
-                        <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EFECE6] transition hover:bg-white hover:border-[#D8D2C7]">
-                            <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-full bg-[#0B2545] text-white font-bold text-xs flex items-center justify-center shadow-xs">
-                                    AY
-                                </div>
-                                <div>
-                                    <p class="text-xs font-bold text-[#0B2545]">Administrator Yayasan</p>
-                                    <p class="text-[10px] text-slate-500">Supervisi &amp; Validasi Bukti Fisik</p>
-                                </div>
-                            </div>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EBF8FD] text-[#00A2E9] border border-[#B9E3F8]">
-                                Admin
-                            </span>
-                        </div>
-
-                        <!-- Role 2: Operator SISPENA DASMEN -->
-                        <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EFECE6] transition hover:bg-white hover:border-[#D8D2C7]">
-                            <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-full bg-[#2563EB] text-white font-bold text-xs flex items-center justify-center shadow-xs">
-                                    OD
-                                </div>
-                                <div>
-                                    <p class="text-xs font-bold text-[#0B2545]">PIC SISPENA DASMEN</p>
-                                    <p class="text-[10px] text-slate-500">SD, SMP, &amp; SMA Putra Harapan</p>
-                                </div>
-                            </div>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                                3 Satuan
-                            </span>
-                        </div>
-
-                        <!-- Role 3: Operator SISPENA PAUD -->
-                        <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EFECE6] transition hover:bg-white hover:border-[#D8D2C7]">
-                            <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-full bg-[#0D9488] text-white font-bold text-xs flex items-center justify-center shadow-xs">
-                                    OP
-                                </div>
-                                <div>
-                                    <p class="text-xs font-bold text-[#0B2545]">PIC SISPENA PAUD</p>
-                                    <p class="text-[10px] text-slate-500">TPA, PAUD, &amp; TK Putra Harapan</p>
-                                </div>
-                            </div>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
-                                3 Satuan
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Handover Assurance Badge -->
-                    <div class="pt-2 border-t border-[#F1ECE5] flex items-center justify-between text-[11px] text-slate-500">
-                        <span class="flex items-center gap-1.5 text-emerald-700 font-semibold">
-                            <svg class="w-3.5 h-3.5 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                            </svg>
-                            Handover PIC Terproteksi
-                        </span>
-                        <span class="font-mono text-[#00A2E9]">SISPENA 2026</span>
-                    </div>
-                </div>
-            </div>
+            <a href="#daftar-unit"
+               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#C9DCFE] bg-[#EEF4FF]/70 hover:bg-[#C9DCFE]/45 text-[#051847] font-semibold text-xs shadow-2xs transition hover:-translate-y-0.5 duration-200">
+                <span>Lihat 6 Satuan Pendidikan</span>
+            </a>
         </div>
     </section>
 
     <!-- 6 School Units Governance & SISPENA PIC Handover Section -->
     <section id="daftar-unit" class="modern-card p-5 sm:p-6 space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E8E4DC]">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#DCE5F6]">
             <div>
-                <h2 class="font-editorial text-2xl font-bold text-[#0B2545]">
+                <h2 class="text-xl sm:text-2xl font-extrabold text-[#051847] tracking-tight">
                     Satuan Pendidikan &amp; Penanggung Jawab SISPENA
                 </h2>
                 <p class="text-xs text-slate-500 mt-0.5">
@@ -166,7 +75,7 @@
                     $unitTheme = $unit->jenjang->themeColors();
                     $unitImg = asset('images/units/' . strtolower($unit->jenjang->value) . '.jpg');
                 @endphp
-                <div class="p-4 rounded-xl border border-[#E8E4DC] bg-white hover:border-[#00A2E9]/40 hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-3"
+                <div class="p-4 rounded-xl border border-[#DCE5F6] bg-white hover:border-[#6091F4] hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-3"
                      style="border-top: 3.5px solid {{ $unitTheme['primary'] }};">
                     <div class="space-y-3">
                         <div class="flex items-center justify-between gap-2">
@@ -180,19 +89,19 @@
 
                         <!-- Unit Identity with Authentic Photo / Logo -->
                         <div class="flex items-center gap-3">
-                            <div class="w-12 h-12 rounded-xl bg-[#FAF8F5] border border-[#E8E4DC] p-1.5 shrink-0 flex items-center justify-center overflow-hidden shadow-2xs group-hover:scale-105 transition-transform">
+                            <div class="w-12 h-12 rounded-xl bg-[#F5F8FE] border border-[#DCE5F6] p-1.5 shrink-0 flex items-center justify-center overflow-hidden shadow-2xs group-hover:scale-105 transition-transform">
                                 <img src="{{ $unitImg }}"
                                      alt="{{ $unit->name }}"
                                      class="w-full h-full object-contain">
                             </div>
                             <div class="min-w-0 flex-1">
-                                <h3 class="font-editorial text-base font-bold text-[#0B2545] leading-snug truncate">{{ $unit->name }}</h3>
+                                <h3 class="text-base font-extrabold text-[#051847] leading-snug truncate">{{ $unit->name }}</h3>
                                 <p class="text-[11px] text-slate-400 font-mono">NPSN: {{ $unit->npsn ?: 'Belum diisi' }}</p>
                             </div>
                         </div>
 
                         <!-- Active Personnel / PIC Box -->
-                        <div class="p-3 rounded-lg bg-[#FAF8F5] border border-[#E8E4DC] text-xs space-y-2">
+                        <div class="p-3 rounded-xl bg-[#F5F8FE] border border-[#DCE5F6] text-xs space-y-2">
                             <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                                 <span>Operator SISPENA Aktif</span>
                                 @if ($activeHolder)
@@ -205,17 +114,17 @@
 
                             @if ($activeHolder)
                                 <div class="flex items-center gap-2.5">
-                                    <div class="w-8 h-8 rounded-full bg-[#0B2545] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                                    <div class="w-8 h-8 rounded-full bg-[#051847] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                                         {{ strtoupper(substr($activeHolder->name, 0, 2)) }}
                                     </div>
                                     <div class="min-w-0 flex-1">
-                                        <p class="font-semibold text-slate-900 truncate text-xs">{{ $activeHolder->name }}</p>
+                                        <p class="font-semibold text-[#051847] truncate text-xs">{{ $activeHolder->name }}</p>
                                         <p class="text-[11px] text-slate-500 truncate">{{ $activeHolder->email }}</p>
                                     </div>
                                 </div>
                                 @if ($activeAssign->sispena_account)
                                     <div class="pt-1">
-                                        <span class="inline-block px-2 py-0.5 rounded bg-white text-slate-700 border border-[#E8E4DC] font-mono text-[10px]">
+                                        <span class="inline-block px-2 py-0.5 rounded bg-white text-[#0F327F] border border-[#C9DCFE] font-mono text-[10px]">
                                             Akun: {{ $activeAssign->sispena_account }}
                                         </span>
                                     </div>
@@ -228,11 +137,11 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#E8E4DC] text-[11px] text-slate-500">
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#DCE5F6] text-[11px] text-slate-500">
                         <span>{{ $unit->archive_files_count }} Berkas &bull; {{ $unit->predictions_count }} Simulasi</span>
                         <button type="button"
                                 @click="openHandover({{ $unit->id }}, {{ \Illuminate\Support\Js::from($unit->name) }})"
-                                class="px-2.5 py-1 rounded-lg border border-[#E2DDD5] bg-white hover:bg-[#FAF8F5] text-[#0B2545] font-semibold text-[11px] shadow-2xs transition cursor-pointer shrink-0">
+                                class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-[#EEF4FF] hover:bg-[#C9DCFE]/60 text-[#0F327F] font-bold text-[11px] shadow-2xs transition cursor-pointer shrink-0">
                             Serah Terima PIC
                         </button>
                     </div>
@@ -256,14 +165,14 @@
                            name="search"
                            value="{{ request('search') }}"
                            placeholder="Nama, email, sekolah, atau NPSN..."
-                           class="w-full pl-9 pr-3.5 py-2 rounded-lg border border-[#E2DDD5] bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#00A2E9] focus:ring-3 focus:ring-[#00A2E9]/10 transition">
+                           class="w-full pl-9 pr-3.5 py-2 rounded-lg border border-[#C9DCFE] bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/10 transition">
                 </div>
             </div>
 
             <div class="lg:col-span-3">
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Jenjang</label>
                 <select name="jenjang"
-                        class="w-full px-3 py-2 rounded-lg border border-[#E2DDD5] bg-white text-xs text-slate-900 focus:outline-none focus:border-[#00A2E9] focus:ring-3 focus:ring-[#00A2E9]/10 transition">
+                        class="w-full px-3 py-2 rounded-lg border border-[#C9DCFE] bg-white text-xs text-slate-900 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/10 transition">
                     <option value="semua">Semua Jenjang</option>
                     @foreach ($jenjangOptions as $jenjang)
                         <option value="{{ $jenjang->value }}" @selected(request('jenjang') === $jenjang->value)>
@@ -276,7 +185,7 @@
             <div class="lg:col-span-2">
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Status Akun</label>
                 <select name="status"
-                        class="w-full px-3 py-2 rounded-lg border border-[#E2DDD5] bg-white text-xs text-slate-900 focus:outline-none focus:border-[#00A2E9] focus:ring-3 focus:ring-[#00A2E9]/10 transition">
+                        class="w-full px-3 py-2 rounded-lg border border-[#C9DCFE] bg-white text-xs text-slate-900 focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/10 transition">
                     <option value="">Semua Status</option>
                     <option value="aktif" @selected(request('status') === 'aktif')>Aktif</option>
                     <option value="nonaktif" @selected(request('status') === 'nonaktif')>Nonaktif</option>
@@ -285,12 +194,12 @@
 
             <div class="lg:col-span-2 flex items-end gap-2">
                 <button type="submit"
-                        class="flex-1 py-2 px-3.5 rounded-lg bg-[#0B2545] hover:bg-[#081D36] text-white font-semibold text-xs shadow-2xs transition cursor-pointer">
+                        class="flex-1 py-2 px-3.5 rounded-lg bg-[#051847] hover:bg-[#1B4CB8] text-white font-semibold text-xs shadow-2xs transition cursor-pointer">
                     Filter
                 </button>
                 @if (request()->hasAny(['search', 'jenjang', 'status']))
                     <a href="{{ route('admin.operators.index') }}"
-                       class="py-2 px-3 rounded-lg border border-[#E2DDD5] bg-white hover:bg-[#FAF8F5] text-slate-600 text-xs font-semibold transition">
+                       class="py-2 px-3 rounded-lg border border-[#C9DCFE] bg-white hover:bg-[#F5F8FE] text-slate-600 text-xs font-semibold transition">
                         Reset
                     </a>
                 @endif
@@ -331,7 +240,7 @@
                             <tr>
                                 <td>
                                     <div class="flex items-center gap-3 min-w-0">
-                                        <div class="w-8 h-8 rounded-lg bg-[#0B2545] text-white font-bold flex items-center justify-center text-xs shrink-0">
+                                        <div class="w-8 h-8 rounded-lg bg-[#051847] text-white font-bold flex items-center justify-center text-xs shrink-0">
                                             {{ strtoupper(substr($operator->name, 0, 1)) }}
                                         </div>
                                         <div class="min-w-0">
@@ -368,7 +277,7 @@
                                 </td>
                                 <td class="text-center">
                                     <a href="{{ route('admin.monitoring.index', ['operator_id' => $operator->id]) }}"
-                                       class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FAF8F5] border border-[#E8E4DC] hover:bg-[#F3EFE9] text-slate-700 text-[11px] font-semibold transition">
+                                       class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F5F8FE] border border-[#DCE5F6] hover:bg-[#EEF4FF] text-slate-700 text-[11px] font-semibold transition">
                                         {{ $operator->prediction_docs_count }} Berkas
                                     </a>
                                 </td>
@@ -387,7 +296,7 @@
                                 <td class="text-right">
                                     <div class="inline-flex items-center gap-1.5">
                                         <a href="{{ route('admin.operators.edit', $operator) }}"
-                                           class="px-2.5 py-1 rounded-lg border border-[#E2DDD5] bg-white hover:bg-[#FAF8F5] text-slate-700 text-xs font-semibold shadow-2xs transition"
+                                           class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-white hover:bg-[#F5F8FE] text-slate-700 text-xs font-semibold shadow-2xs transition"
                                            title="Edit Akun">
                                             Edit
                                         </a>
@@ -430,12 +339,12 @@
             </div>
 
             <!-- Mobile Card View (< lg) -->
-            <div class="lg:hidden divide-y divide-[#F1ECE5]">
+            <div class="lg:hidden divide-y divide-[#EDF2FC]">
                 @foreach ($operators as $operator)
                     <div class="p-4 space-y-3">
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="w-8 h-8 rounded-lg bg-[#0B2545] text-white font-bold flex items-center justify-center text-xs shrink-0">
+                                <div class="w-8 h-8 rounded-lg bg-[#051847] text-white font-bold flex items-center justify-center text-xs shrink-0">
                                     {{ strtoupper(substr($operator->name, 0, 1)) }}
                                 </div>
                                 <div class="min-w-0">
@@ -450,7 +359,7 @@
                             @endif
                         </div>
 
-                        <div class="bg-[#FAF8F5] rounded-xl p-3 text-xs space-y-1.5 border border-[#E8E4DC]">
+                        <div class="bg-[#F5F8FE] rounded-xl p-3 text-xs space-y-1.5 border border-[#DCE5F6]">
                             <div class="flex justify-between gap-2">
                                 <span class="text-slate-500">Sekolah:</span>
                                 <span class="font-medium text-slate-900 text-right">{{ $operator->school_name }}</span>
@@ -461,7 +370,7 @@
                             </div>
                             <div class="flex justify-between gap-2">
                                 <span class="text-slate-500">Dokumen Prediksi:</span>
-                                <a href="{{ route('admin.monitoring.index', ['operator_id' => $operator->id]) }}" class="font-semibold text-[#00A2E9]">
+                                <a href="{{ route('admin.monitoring.index', ['operator_id' => $operator->id]) }}" class="font-semibold text-[#2563EB]">
                                     {{ $operator->prediction_docs_count }} Berkas &rarr;
                                 </a>
                             </div>
@@ -478,7 +387,7 @@
 
                             <div class="flex items-center gap-1.5">
                                 <a href="{{ route('admin.operators.edit', $operator) }}"
-                                   class="px-2.5 py-1 rounded-lg border border-[#E2DDD5] bg-white hover:bg-[#FAF8F5] text-slate-700 font-semibold text-xs shadow-2xs">
+                                   class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-white hover:bg-[#F5F8FE] text-slate-700 font-semibold text-xs shadow-2xs">
                                     Edit
                                 </a>
                                 <form method="POST"
@@ -500,7 +409,7 @@
             </div>
 
             @if ($operators->hasPages())
-                <div class="px-6 py-3 border-t border-[#E8E4DC] bg-[#FAF8F5]">
+                <div class="px-6 py-3 border-t border-[#DCE5F6] bg-[#F5F8FE]">
                     {{ $operators->links() }}
                 </div>
             @endif
@@ -513,13 +422,13 @@
          class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
          style="display: none;">
         <div @click.outside="showHandoverModal = false"
-             class="w-full max-w-xl bg-white rounded-2xl shadow-xl border border-[#E8E4DC] overflow-hidden">
-            <div class="px-6 py-4 bg-[#FAF8F5] border-b border-[#E8E4DC] flex items-center justify-between">
+             class="w-full max-w-xl bg-white rounded-2xl shadow-xl border border-[#DCE5F6] overflow-hidden">
+            <div class="px-6 py-4 bg-[#F5F8FE] border-b border-[#DCE5F6] flex items-center justify-between">
                 <div>
-                    <h3 class="font-editorial text-lg font-bold text-[#0B2545]">Serah Terima Operator SISPENA</h3>
+                    <h3 class="font-extrabold tracking-tight text-lg font-bold text-[#051847]">Serah Terima Operator SISPENA</h3>
                     <p class="text-xs text-slate-500" x-text="'Unit Sekolah: ' + (handoverUnitName || 'Pilih Unit')"></p>
                 </div>
-                <button type="button" @click="showHandoverModal = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-[#E8E4DC] transition cursor-pointer">
+                <button type="button" @click="showHandoverModal = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-[#DCE5F6] transition cursor-pointer">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
@@ -530,20 +439,20 @@
                 @csrf
                 <input type="hidden" name="school_unit_id" :value="handoverUnitId">
 
-                <div class="p-3.5 rounded-xl bg-[#EBF8FD] border border-[#B9E3F8] text-xs text-[#0B2545] leading-relaxed">
+                <div class="p-3.5 rounded-xl bg-[#EEF4FF] border border-[#B2CCFD] text-xs text-[#051847] leading-relaxed">
                     <strong>Keamanan Data:</strong> Petugas lama otomatis dicabut akses SISPENA-nya dari SIAKRE tanpa menghapus akunnya di database pusat Yayasan. Seluruh <strong>Drive Arsip &amp; Riwayat Prediksi SAW</strong> unit tetap utuh dan langsung diteruskan ke petugas baru.
                 </div>
 
                 <div class="flex gap-2">
                     <button type="button"
                             @click="handoverMode = 'existing'"
-                            :class="handoverMode === 'existing' ? 'bg-[#0B2545] text-white font-semibold' : 'bg-[#FAF8F5] text-slate-700 hover:bg-[#F3EFE9] border border-[#E8E4DC]'"
+                            :class="handoverMode === 'existing' ? 'bg-[#051847] text-white font-semibold' : 'bg-[#F5F8FE] text-slate-700 hover:bg-[#EEF4FF] border border-[#DCE5F6]'"
                             class="flex-1 py-2 px-3 rounded-xl text-xs transition cursor-pointer">
                         Pilih Akun Pusat Yayasan
                     </button>
                     <button type="button"
                             @click="handoverMode = 'new'"
-                            :class="handoverMode === 'new' ? 'bg-[#0B2545] text-white font-semibold' : 'bg-[#FAF8F5] text-slate-700 hover:bg-[#F3EFE9] border border-[#E8E4DC]'"
+                            :class="handoverMode === 'new' ? 'bg-[#051847] text-white font-semibold' : 'bg-[#F5F8FE] text-slate-700 hover:bg-[#EEF4FF] border border-[#DCE5F6]'"
                             class="flex-1 py-2 px-3 rounded-xl text-xs transition cursor-pointer">
                         Daftarkan Guru Pengganti Baru
                     </button>
@@ -555,7 +464,7 @@
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Guru / Staf dari Database Yayasan *</label>
                         <select name="existing_user_id"
                                 :disabled="handoverMode !== 'existing'"
-                                class="w-full px-3 py-2 rounded-lg border border-[#E2DDD5] bg-white text-xs font-medium focus:outline-none focus:border-[#00A2E9] focus:ring-3 focus:ring-[#00A2E9]/10">
+                                class="w-full px-3 py-2 rounded-lg border border-[#C9DCFE] bg-white text-xs font-medium focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/10">
                             <option value="">-- Pilih Akun Yayasan --</option>
                             @foreach ($yayasanUsers as $yUser)
                                 <option value="{{ $yUser->id }}" @selected(old('existing_user_id') == $yUser->id)>
@@ -574,7 +483,7 @@
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Guru Pengganti *</label>
                         <input type="text" name="name" :disabled="handoverMode !== 'new'" value="{{ old('name') }}"
                                placeholder="Contoh: Sri Wahyuni, S.Pd"
-                               class="w-full px-3 py-2 rounded-lg border border-[#E2DDD5] text-xs focus:outline-none focus:border-[#00A2E9] focus:ring-3 focus:ring-[#00A2E9]/10">
+                               class="w-full px-3 py-2 rounded-lg border border-[#C9DCFE] text-xs focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/10">
                         @error('name') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -582,14 +491,14 @@
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Email Login *</label>
                             <input type="email" name="email" :disabled="handoverMode !== 'new'" value="{{ old('email') }}"
                                    placeholder="guru.sd@putraharapan.sch.id"
-                                   class="w-full px-3 py-2 rounded-lg border border-[#E2DDD5] text-xs focus:outline-none focus:border-[#00A2E9] focus:ring-3 focus:ring-[#00A2E9]/10">
+                                   class="w-full px-3 py-2 rounded-lg border border-[#C9DCFE] text-xs focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/10">
                             @error('email') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi Awal *</label>
                             <input type="password" name="password" :disabled="handoverMode !== 'new'"
                                    placeholder="Minimal 8 karakter"
-                                   class="w-full px-3 py-2 rounded-lg border border-[#E2DDD5] text-xs focus:outline-none focus:border-[#00A2E9] focus:ring-3 focus:ring-[#00A2E9]/10">
+                                   class="w-full px-3 py-2 rounded-lg border border-[#C9DCFE] text-xs focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/10">
                             @error('password') <p class="text-xs text-rose-500 mt-1">{{ $message }}</p> @enderror
                         </div>
                     </div>
@@ -600,23 +509,23 @@
                         <label class="block text-xs font-semibold text-slate-700 mb-1">ID Akun SISPENA (Opsional)</label>
                         <input type="text" name="sispena_account" value="{{ old('sispena_account') }}"
                                placeholder="Contoh: SISPENA-20201002"
-                               class="w-full px-3 py-2 rounded-lg border border-[#E2DDD5] text-xs focus:outline-none focus:border-[#00A2E9] focus:ring-3 focus:ring-[#00A2E9]/10">
+                               class="w-full px-3 py-2 rounded-lg border border-[#C9DCFE] text-xs focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/10">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Serah Terima (Opsional)</label>
                         <input type="text" name="notes" value="{{ old('notes') }}"
                                placeholder="SK Pengangkatan Operator 2026"
-                               class="w-full px-3 py-2 rounded-lg border border-[#E2DDD5] text-xs focus:outline-none focus:border-[#00A2E9] focus:ring-3 focus:ring-[#00A2E9]/10">
+                               class="w-full px-3 py-2 rounded-lg border border-[#C9DCFE] text-xs focus:outline-none focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/10">
                     </div>
                 </div>
 
-                <div class="flex justify-end gap-2 pt-3 border-t border-[#E8E4DC]">
+                <div class="flex justify-end gap-2 pt-3 border-t border-[#DCE5F6]">
                     <button type="button" @click="showHandoverModal = false"
-                            class="px-4 py-2 rounded-xl border border-[#E2DDD5] bg-white hover:bg-[#FAF8F5] text-slate-700 text-xs font-semibold cursor-pointer">
+                            class="px-4 py-2 rounded-xl border border-[#C9DCFE] bg-white hover:bg-[#F5F8FE] text-slate-700 text-xs font-semibold cursor-pointer">
                         Batal
                     </button>
                     <button type="submit"
-                            class="px-4 py-2 rounded-xl bg-[#0B2545] hover:bg-[#081D36] text-white text-xs font-semibold shadow-2xs cursor-pointer">
+                            class="px-4 py-2 rounded-xl bg-[#051847] hover:bg-[#1B4CB8] text-white text-xs font-semibold shadow-2xs cursor-pointer">
                         Simpan &amp; Teruskan Data Unit
                     </button>
                 </div>

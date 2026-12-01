@@ -10,11 +10,11 @@
     'buttonLabel' => 'Telusuri Berkas',
     'subtitle' => 'Format: PDF, DOC, DOCX, atau TXT (Maksimal 20 MB)',
     'readyTitle' => 'File siap dikirim & diproses',
-    'accent' => '#009FE3',
-    'accentDark' => '#0B4274',
-    'bgTint' => '#F8FAFC',
-    'lightBg' => '#F1F5F9',
-    'softBorder' => '#CBD5E1',
+    'accent' => '#2563EB',
+    'accentDark' => '#051847',
+    'bgTint' => '#F5F8FE',
+    'lightBg' => '#EEF4FF',
+    'softBorder' => '#B2CCFD',
 ])
 
 @php

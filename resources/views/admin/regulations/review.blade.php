@@ -287,7 +287,7 @@
                                 'name' => $regulation->file_name,
                                 'extension' => strtolower($regulation->file_extension ?? pathinfo($regulation->file_name, PATHINFO_EXTENSION)),
                             ]) }})"
-                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl border border-sky-200 bg-sky-50 hover:bg-[#009FE3] text-xs font-bold text-[#0B4274] hover:text-white transition cursor-pointer">
+                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl border border-[#B2CCFD] bg-[#EEF4FF] hover:bg-[#2563EB] text-xs font-bold text-[#0F327F] hover:text-white transition cursor-pointer">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
@@ -525,18 +525,18 @@
                     </div>
                     <button type="button"
                             @click="addComponent()"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shrink-0 cursor-pointer shadow-2xs">
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white text-xs font-bold transition shrink-0 cursor-pointer shadow-xs shadow-[#2563EB]/20">
                         + Tambah Komponen
                     </button>
                 </div>
 
                 <template x-for="(comp, cIdx) in components" :key="cIdx">
-                    <div class="modern-card rounded-xl p-5 space-y-4 border-l-4 border-l-slate-800 shadow-2xs">
+                    <div class="modern-card rounded-xl p-5 space-y-4 border-l-4 border-l-[#2563EB] shadow-2xs">
                         <!-- Component Header -->
-                        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DCE5F6]">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white text-xs font-bold" x-text="'Komponen ' + (cIdx + 1)"></span>
-                                <span class="px-2 py-0.2 rounded text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200"
+                                <span class="px-2.5 py-0.5 rounded-md bg-[#051847] text-white text-xs font-bold" x-text="'Komponen ' + (cIdx + 1)"></span>
+                                <span class="px-2 py-0.2 rounded-md text-[11px] font-semibold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]"
                                       x-text="(comp.criteria || []).length + ' Kriteria • Akumulasi Bobot: ' + componentNormalizedPct(comp) + '%'"></span>
                             </div>
                             <button type="button"
@@ -702,9 +702,9 @@
             </div>
 
             <!-- Final Action Footer -->
-            <div class="modern-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/95 sticky bottom-4 z-20 shadow-md border border-slate-200">
+            <div class="modern-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/95 sticky bottom-4 z-20 shadow-lg shadow-[#051847]/10 border border-[#C9DCFE]">
                 <div class="text-xs text-slate-600">
-                    <p class="font-bold text-slate-900">Siap untuk disahkan?</p>
+                    <p class="font-bold text-[#051847]">Siap untuk disahkan?</p>
                     <p class="text-[11px] text-slate-500">Setelah disahkan, aturan otomatis menjadi pedoman aktif Operator &amp; dasar kalkulasi prediksi SAW.</p>
                 </div>
 
@@ -712,7 +712,7 @@
                     <button type="submit"
                             name="action"
                             value="save_draft"
-                            class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
+                            class="px-4 py-2 rounded-xl border border-[#DCE5F6] bg-white hover:bg-[#EEF4FF] text-[#051847] font-semibold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
                         Simpan Perubahan Draft
                     </button>
                     <button type="submit"
@@ -722,7 +722,7 @@
                             data-confirm-title="Sahkan &amp; Aktifkan Pedoman"
                             data-confirm-button="Ya, Sahkan &amp; Aktifkan"
                             data-confirm-variant="success"
-                            class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer">
+                            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs sm:text-sm shadow-sm shadow-[#2563EB]/25 transition cursor-pointer">
                         Sahkan &amp; Aktifkan Pedoman
                     </button>
                 </div>

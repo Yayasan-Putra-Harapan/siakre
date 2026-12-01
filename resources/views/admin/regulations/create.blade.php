@@ -372,14 +372,14 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     @foreach ($scopeOptions as $scope)
-                        <label class="relative flex items-start gap-3.5 p-4 rounded-lg border cursor-pointer transition bg-white hover:bg-slate-50 has-[:checked]:border-slate-900 has-[:checked]:ring-1 has-[:checked]:ring-slate-900 border-slate-300 shadow-2xs">
+                        <label class="relative flex items-start gap-3.5 p-4 rounded-xl border cursor-pointer transition bg-white hover:bg-[#F5F8FE] has-[:checked]:border-[#2563EB] has-[:checked]:bg-[#EEF4FF]/60 has-[:checked]:ring-1 has-[:checked]:ring-[#2563EB] border-[#DCE5F6] shadow-2xs">
                             <input type="radio"
                                    name="jenjang"
                                    value="{{ $scope->value }}"
-                                   class="mt-1 w-4 h-4 text-slate-900 focus:ring-slate-900"
+                                   class="mt-1 w-4 h-4 text-[#2563EB] focus:ring-[#2563EB]"
                                    @checked(old('jenjang', 'paud') === $scope->value)>
                             <div>
-                                <p class="font-bold text-sm sm:text-base text-slate-900">Jenjang {{ $scope->label() }}</p>
+                                <p class="font-bold text-sm sm:text-base text-[#051847]">Jenjang {{ $scope->label() }}</p>
                                 <p class="text-xs text-slate-500 mt-0.5">
                                     {{ $scope->value === 'paud' ? 'Mencakup satuan pendidikan TPA, PAUD, dan TK' : 'Mencakup satuan pendidikan SD, SMP, dan SMA' }}
                                 </p>
@@ -487,17 +487,17 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <button type="button"
                             @click="inputMode = 'upload'"
-                            :class="inputMode === 'upload' ? 'border-slate-900 bg-slate-50 ring-1 ring-slate-900' : 'border-slate-300 bg-white hover:bg-slate-50'"
-                            class="p-4 rounded-lg border text-left transition cursor-pointer shadow-2xs">
+                            :class="inputMode === 'upload' ? 'border-[#2563EB] bg-[#EEF4FF]/70 ring-1 ring-[#2563EB]' : 'border-[#DCE5F6] bg-white hover:bg-[#F5F8FE]'"
+                            class="p-4 rounded-xl border text-left transition cursor-pointer shadow-2xs">
                         <div class="flex items-center gap-3 mb-2">
-                            <div class="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1B4CB8] to-[#2563EB] text-white flex items-center justify-center shrink-0">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                 </svg>
                             </div>
                             <div>
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Metode 1 (Otomatis)</span>
-                                <h3 class="text-xs sm:text-sm font-bold text-slate-900">Upload Dokumen Resmi BAN-PDM</h3>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-[#1B4CB8]">Metode 1 (Otomatis)</span>
+                                <h3 class="text-xs sm:text-sm font-bold text-[#051847]">Upload Dokumen Resmi BAN-PDM</h3>
                             </div>
                         </div>
                         <p class="text-xs text-slate-600 leading-relaxed">
@@ -507,17 +507,17 @@
 
                     <button type="button"
                             @click="inputMode = 'manual'; resizeAllTextareas()"
-                            :class="inputMode === 'manual' ? 'border-slate-900 bg-slate-50 ring-1 ring-slate-900' : 'border-slate-300 bg-white hover:bg-slate-50'"
-                            class="p-4 rounded-lg border text-left transition cursor-pointer shadow-2xs">
+                            :class="inputMode === 'manual' ? 'border-[#2563EB] bg-[#EEF4FF]/70 ring-1 ring-[#2563EB]' : 'border-[#DCE5F6] bg-white hover:bg-[#F5F8FE]'"
+                            class="p-4 rounded-xl border text-left transition cursor-pointer shadow-2xs">
                         <div class="flex items-center gap-3 mb-2">
-                            <div class="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                            <div class="w-9 h-9 rounded-xl bg-[#051847] text-white flex items-center justify-center shrink-0">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                 </svg>
                             </div>
                             <div>
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Metode 2 (Manual)</span>
-                                <h3 class="text-xs sm:text-sm font-bold text-slate-900">Input Kriteria &amp; Bobot Manual</h3>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-[#1B4CB8]">Metode 2 (Manual)</span>
+                                <h3 class="text-xs sm:text-sm font-bold text-[#051847]">Input Kriteria &amp; Bobot Manual</h3>
                             </div>
                         </div>
                         <p class="text-xs text-slate-600 leading-relaxed">
@@ -528,8 +528,8 @@
 
                 <!-- MODE 1: UPLOAD DOKUMEN BAN-PDM OTOMATIS -->
                 <div x-show="inputMode === 'upload'" x-transition class="space-y-4">
-                    <div class="p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 leading-relaxed">
-                        <p class="font-bold text-slate-900">Cara Kerja Pembacaan Otomatis Dokumen BAN-PDM (Termasuk IA 2024):</p>
+                    <div class="p-4 rounded-xl bg-[#EEF4FF]/60 border border-[#C9DCFE] text-xs text-slate-700 space-y-1.5 leading-relaxed">
+                        <p class="font-bold text-[#051847]">Cara Kerja Pembacaan Otomatis Dokumen BAN-PDM (Termasuk IA 2024):</p>
                         <ul class="list-disc list-inside space-y-1 text-slate-600">
                             <li>Sistem otomatis mengekstrak <strong>Komponen</strong>, <strong>Butir / Kriteria (C1&ndash;C14)</strong>, <strong>Sub-indikator</strong> (dibatasi maksimal 5 pertanyaan evaluasi per butir untuk efisiensi, dan tetap dapat ditambah/dikurang manual oleh Admin di tahap Review), serta syarat bukti (<strong>E. Bukti</strong>) dari PDF/DOCX/TXT BAN-PDM.</li>
                             <li>Jika bobot SAW resmi tercantum di dokumen, nilai bobot langsung terisi. Jika <strong>tidak terdapat bobot resmi</strong> (seperti IA 2024), sistem otomatis menerapkan pembobotan merata <strong>Equal Weighting</strong> (<code class="bg-white px-1 rounded border border-slate-200">W_j = 1 / N</code>) yang tetap dapat diedit di Review.</li>
@@ -865,13 +865,13 @@
             <!-- Submit Buttons -->
             <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
                 <a href="{{ route('admin.regulations.index') }}"
-                   class="w-full sm:w-auto text-center px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs sm:text-sm transition shadow-2xs">
+                   class="w-full sm:w-auto text-center px-4 py-2 rounded-xl border border-[#DCE5F6] bg-white text-[#051847] hover:bg-[#EEF4FF] font-semibold text-xs sm:text-sm transition shadow-2xs">
                     Batal
                 </a>
                 <button type="submit"
                         :disabled="inputMode === 'upload' && ocrState === 'scanning'"
                         :class="inputMode === 'upload' && ocrState === 'scanning' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'"
-                        class="w-full sm:w-auto px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm shadow-2xs transition">
+                        class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs sm:text-sm shadow-sm shadow-[#2563EB]/25 transition">
                     <span x-text="inputMode === 'upload' ? (ocrState === 'scanning' ? 'Sedang Memindai Teks (' + ocrProgress + '%)...' : 'Proses Dokumen & Lanjut ke Review →') : 'Simpan Draft & Lanjut ke Review →'"></span>
                 </button>
             </div>

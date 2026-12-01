@@ -6,26 +6,39 @@
 
 @theme {
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    --font-serif: 'Cormorant Garamond', Georgia, Cambria, 'Times New Roman', Times, serif;
-    --color-brand-cyan: #00a2e9;
-    --color-brand-azure: #0284c7;
-    --color-brand-navy: #0b2545;
-    --color-brand-deep: #081d36;
-    --color-brand-ice: #f0f8ff;
-    --color-paper-bg: #faf8f5;
+    --font-serif: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --color-brand-cyan: #2563eb;
+    --color-brand-azure: #6091f4;
+    --color-brand-royal: #1b4cb8;
+    --color-brand-sapphire: #0f327f;
+    --color-brand-navy: #051847;
+    --color-brand-deep: #01051a;
+    --color-brand-ice: #eef4ff;
+    --color-brand-periwinkle: #c9dcfe;
+    --color-brand-skyborder: #b2ccfd;
+    --color-paper-bg: #f5f8fe;
     --color-paper-card: #ffffff;
-    --color-paper-border: #e8e4dc;
+    --color-paper-border: #dce5f6;
 }
 
 :root {
-    --brand-primary: #00a2e9;
-    --brand-secondary: #0b2545;
-    --brand-dark: #081d36;
-    --brand-light: #f0f8ff;
-    --paper-bg: #faf8f5;
+    --brand-primary: #2563eb;
+    --brand-secondary: #051847;
+    --brand-dark: #01051a;
+    --brand-light: #eef4ff;
+    --adm-100: #c9dcfe;
+    --adm-200: #b2ccfd;
+    --adm-300: #8db2fa;
+    --adm-400: #6091f4;
+    --adm-500: #2563eb;
+    --adm-600: #1b4cb8;
+    --adm-700: #0f327f;
+    --adm-800: #051847;
+    --adm-900: #01051a;
+    --paper-bg: #f5f8fe;
     --paper-card: #ffffff;
-    --paper-border: #e8e4dc;
-    --paper-border-dark: #d8d2c7;
+    --paper-border: #dce5f6;
+    --paper-border-dark: #b2ccfd;
 }
 
 html {
@@ -34,13 +47,13 @@ html {
 
 body {
     font-family: var(--font-sans);
-    background-color: #faf8f5;
-    background-image: 
-        radial-gradient(at 0% 0%, rgba(0, 162, 233, 0.04) 0px, transparent 40%),
-        radial-gradient(at 100% 0%, rgba(11, 37, 69, 0.04) 0px, transparent 45%),
-        radial-gradient(at 50% 100%, rgba(200, 109, 81, 0.02) 0px, transparent 40%);
+    background-color: #f5f8fe;
+    background-image:
+        radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.06) 0px, transparent 42%),
+        radial-gradient(at 100% 0%, rgba(15, 50, 127, 0.05) 0px, transparent 48%),
+        radial-gradient(at 50% 100%, rgba(201, 220, 254, 0.24) 0px, transparent 45%);
     background-attachment: fixed;
-    color: #1a202c;
+    color: #051847;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
@@ -78,10 +91,50 @@ body {
     color: #ffffff;
 }
 
-/* Editorial Serif Utility */
+/* Clean Modern Sans Display Heading Utility (Matched to Pinterest Sans Palette) */
 .font-editorial {
-    font-family: 'Cormorant Garamond', Georgia, serif;
-    letter-spacing: -0.015em;
+    font-family: var(--font-sans);
+    letter-spacing: -0.025em;
+}
+
+/* Flowing Cobalt-Sapphire Ribbon & Glass Dock (Inspired by Pinterest Blue Design System) */
+.adm-gradient-mesh {
+    background-color: #0f327f;
+    background-image:
+        radial-gradient(circle at 14% 20%, rgba(141, 178, 250, 0.45) 0%, transparent 45%),
+        radial-gradient(circle at 86% 24%, rgba(96, 145, 244, 0.55) 0%, transparent 42%),
+        radial-gradient(circle at 52% 85%, rgba(201, 220, 254, 0.25) 0%, transparent 46%),
+        linear-gradient(135deg, #051847 0%, #0f327f 38%, #1b4cb8 70%, #2563eb 100%);
+}
+
+.adm-soft-mesh {
+    background-color: #f4f7fe;
+    background-image:
+        radial-gradient(circle at 18% 15%, rgba(178, 204, 253, 0.42) 0%, transparent 52%),
+        radial-gradient(circle at 88% 82%, rgba(96, 145, 244, 0.16) 0%, transparent 48%),
+        linear-gradient(145deg, #ffffff 0%, #eef4ff 62%, #dfeaff 100%);
+}
+
+.adm-glass-dock-icon {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 20px -6px rgba(1, 5, 26, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.adm-glass-dock-icon:hover {
+    background: rgba(255, 255, 255, 0.24);
+    border-color: rgba(201, 220, 254, 0.75);
+    transform: translateY(-3px) scale(1.06);
+}
+
+.adm-text-gradient {
+    background: linear-gradient(135deg, #0f327f 0%, #2563eb 52%, #6091f4 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
 }
 
 /* Keyframe Animations (From Leopold's Spezialkräuter Organic Dynamics) */
@@ -319,42 +372,45 @@ body {
     margin-right: auto;
 }
 
-/* Dynamic Glass Topbar with Warm Paper Translucency */
+/* Dynamic Glass Topbar with Icy Blue Translucency */
 .glass-header {
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    background-color: rgba(250, 248, 245, 0.92);
-    border-bottom: 1px solid rgba(232, 228, 220, 0.85);
-    box-shadow: 0 4px 20px -2px rgba(11, 37, 69, 0.03);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    background-color: rgba(255, 255, 255, 0.9);
+    border-bottom: 1px solid #dce5f6;
+    box-shadow: 0 4px 24px -4px rgba(5, 24, 71, 0.05);
 }
 
-/* Clean, dynamic surface card (Editorial & Warm) */
+/* Clean, dynamic surface card (Pinterest Cobalt & Sapphire Palette) */
 .modern-card {
     background-color: #ffffff;
-    border: 1px solid #e8e4dc;
-    border-radius: 1rem;
-    box-shadow: 0 1px 3px 0 rgba(11, 37, 69, 0.02), 0 1px 2px -1px rgba(11, 37, 69, 0.02);
+    border: 1px solid #dce5f6;
+    border-radius: 1.125rem;
+    box-shadow: 0 1px 3px 0 rgba(5, 24, 71, 0.03), 0 1px 2px -1px rgba(5, 24, 71, 0.02);
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .modern-card-hover:hover,
 .modern-card:hover {
-    border-color: #d8d2c7;
-    box-shadow: 0 8px 24px -4px rgba(11, 37, 69, 0.06), 0 2px 6px -2px rgba(11, 37, 69, 0.03);
+    border-color: #b2ccfd;
+    box-shadow: 0 10px 28px -6px rgba(37, 99, 235, 0.1), 0 4px 10px -4px rgba(5, 24, 71, 0.04);
 }
 
 /* Split Hero Showcase */
 .editorial-hero {
-    border: 1px solid #e8e4dc;
-    border-radius: 1.25rem;
+    border: 1px solid #dce5f6;
+    border-radius: 1.375rem;
     overflow: hidden;
     background: #ffffff;
-    box-shadow: 0 4px 24px -4px rgba(11, 37, 69, 0.05);
+    box-shadow: 0 12px 32px -10px rgba(5, 24, 71, 0.08);
 }
 
 .hero-dark-side {
-    background-color: #0b2545;
-    background-image: radial-gradient(circle at top right, rgba(0, 162, 233, 0.15), transparent 60%);
+    background-color: #051847;
+    background-image:
+        radial-gradient(circle at top right, rgba(96, 145, 244, 0.26), transparent 55%),
+        radial-gradient(circle at bottom left, rgba(37, 99, 235, 0.22), transparent 55%),
+        linear-gradient(155deg, #01051a 0%, #051847 45%, #0f327f 100%);
     color: #ffffff;
 }
 
@@ -365,7 +421,7 @@ body {
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.875rem;
-    border-radius: 0.5rem;
+    border-radius: 0.625rem;
     font-size: 0.8125rem;
     font-weight: 600;
     color: #475569;
@@ -373,61 +429,62 @@ body {
 }
 
 .nav-pill:hover {
-    color: #0b2545;
-    background-color: #f1ede7;
+    color: #051847;
+    background-color: rgba(201, 220, 254, 0.45);
 }
 
 .nav-pill.active {
-    color: #0b2545;
-    background-color: #e5ded5;
+    color: #ffffff;
+    background: linear-gradient(135deg, #1b4cb8 0%, #2563eb 100%);
+    box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.38);
 }
 
-/* Horizontal Segmented Progress/Tab Slider (From Video 00:23-00:26) */
+/* Horizontal Segmented Progress/Tab Slider */
 .segmented-track {
     display: flex;
     align-items: center;
     gap: 0.375rem;
     padding: 0.25rem;
-    background-color: #f3efe9;
-    border: 1px solid #e5ded5;
-    border-radius: 0.625rem;
+    background-color: #eef4ff;
+    border: 1px solid #dce5f6;
+    border-radius: 0.75rem;
 }
 
 .segmented-item {
-    padding: 0.375rem 0.75rem;
+    padding: 0.375rem 0.85rem;
     font-size: 0.75rem;
     font-weight: 600;
-    border-radius: 0.375rem;
+    border-radius: 0.5rem;
     transition: all 0.2s ease;
     cursor: pointer;
-    color: #64748b;
+    color: #475569;
 }
 
 .segmented-item:hover {
-    color: #0b2545;
+    color: #051847;
 }
 
 .segmented-item.active {
-    background-color: #ffffff;
-    color: #0b2545;
-    box-shadow: 0 1px 3px rgba(11, 37, 69, 0.06);
+    background-color: #2563eb;
+    color: #ffffff;
+    box-shadow: 0 2px 8px -1px rgba(37, 99, 235, 0.32);
 }
 
-/* Dynamic Interactive Slider Dash Lines (Replicating Video 00:23-00:26) */
+/* Dynamic Interactive Slider Dash Lines */
 .slider-dash {
     height: 3px;
     border-radius: 9999px;
-    background-color: rgba(255, 255, 255, 0.2);
+    background-color: rgba(201, 220, 254, 0.24);
     transition: all 0.3s ease;
     cursor: pointer;
 }
 
 .slider-dash.active {
-    background-color: #00a2e9;
-    box-shadow: 0 0 8px rgba(0, 162, 233, 0.6);
+    background-color: #6091f4;
+    box-shadow: 0 0 10px rgba(96, 145, 244, 0.7);
 }
 
-/* Dotted Leader Line (From Video 00:17 - Dotted List) */
+/* Dotted Leader Line */
 .dotted-leader-row {
     display: flex;
     align-items: baseline;
@@ -436,12 +493,12 @@ body {
 
 .dotted-leader {
     flex: 1;
-    border-bottom: 1.5px dotted #d1c9be;
+    border-bottom: 1.5px dotted #b2ccfd;
     margin: 0 0.5rem;
     height: 0.75em;
 }
 
-/* Floating Back-to-Top Button (From Video 00:17-00:58) */
+/* Floating Back-to-Top Button */
 .floating-top-btn {
     position: fixed;
     bottom: 1.75rem;
@@ -449,10 +506,10 @@ body {
     width: 2.75rem;
     height: 2.75rem;
     border-radius: 9999px;
-    background-color: #0b2545;
+    background-color: #051847;
     color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: 0 4px 14px rgba(11, 37, 69, 0.25);
+    border: 1px solid rgba(178, 204, 253, 0.35);
+    box-shadow: 0 6px 18px rgba(5, 24, 71, 0.28);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -462,9 +519,9 @@ body {
 }
 
 .floating-top-btn:hover {
-    background-color: #00a2e9;
+    background-color: #2563eb;
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0, 162, 233, 0.35);
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.4);
 }
 
 /* Polished table styles */
@@ -480,30 +537,30 @@ body {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #64748b;
-    background-color: #f7f4ef;
-    border-bottom: 1px solid #e8e4dc;
+    color: #0f327f;
+    background-color: #eef4ff;
+    border-bottom: 1px solid #dce5f6;
 }
 
 .data-table td {
     padding: 0.875rem 1rem;
     font-size: 0.8125rem;
-    border-bottom: 1px solid #f1ece5;
+    border-bottom: 1px solid #edf2fc;
     transition: background-color 0.15s ease;
 }
 
 .data-table tr:hover td {
-    background-color: rgba(247, 244, 239, 0.6);
+    background-color: rgba(238, 244, 255, 0.65);
 }
 
 /* Minimalist Accordion Item */
 .accordion-editorial {
-    border-bottom: 1px solid #e8e4dc;
+    border-bottom: 1px solid #dce5f6;
     transition: background-color 0.2s ease;
 }
 
 .accordion-editorial:hover {
-    background-color: rgba(247, 244, 239, 0.4);
+    background-color: rgba(238, 244, 255, 0.45);
 }
 
 /* Smooth Form Inputs */
@@ -513,7 +570,7 @@ input[type="password"],
 input[type="number"],
 select,
 textarea {
-    border-color: #e2ddd5;
+    border-color: #d3dff3;
     background-color: #ffffff;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -524,8 +581,8 @@ input[type="password"]:focus,
 input[type="number"]:focus,
 select:focus,
 textarea:focus {
-    border-color: #00a2e9;
-    box-shadow: 0 0 0 3px rgba(0, 162, 233, 0.12);
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 /* Custom Scrollbar */
@@ -535,14 +592,14 @@ textarea:focus {
 }
 
 ::-webkit-scrollbar-track {
-    background: #faf8f5;
+    background: #f5f8fe;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #d8d2c7;
+    background: #b2ccfd;
     border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #b5ada0;
+    background: #6091f4;
 }

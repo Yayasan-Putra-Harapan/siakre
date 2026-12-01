@@ -193,13 +193,13 @@
     @endif
 
     <!-- Buttons -->
-    <div class="pt-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+    <div class="pt-4 border-t border-[#DCE5F6] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
         <a href="{{ route('admin.regulations.index') }}"
-           class="w-full sm:w-auto text-center px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-xs sm:text-sm transition shadow-2xs">
+           class="w-full sm:w-auto text-center px-4 py-2 rounded-xl border border-[#DCE5F6] text-[#051847] hover:bg-[#F5F8FE] font-semibold text-xs sm:text-sm transition shadow-2xs">
             Batal
         </a>
         <button type="submit"
-                class="w-full sm:w-auto px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer">
+                class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs sm:text-sm shadow-sm shadow-[#2563EB]/25 transition cursor-pointer">
             {{ $isEdit ? 'Simpan & Lanjut ke Review' : 'Simpan Peraturan' }}
         </button>
     </div>

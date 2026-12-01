@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="id" class="h-full">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Admin Dashboard') - SIAKRE Putra Harapan</title>
 
-    <!-- Google Fonts: Cormorant Garamond (Editorial Serif) & Plus Jakarta Sans -->
+    <!-- Google Fonts: Plus Jakarta Sans (Clean Modern Geometric Sans) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
@@ -21,10 +21,13 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 </head>
-<body class="h-full antialiased font-sans text-slate-800 bg-[#FAF8F5] flex flex-col min-h-screen">
+<body class="antialiased font-sans text-[#051847] bg-[#F5F8FE] flex flex-col min-h-screen selection:bg-[#C9DCFE] selection:text-[#051847]">
 
-    <!-- Top Navigation Bar (Apotheke & Leopold's Editorial Style - No Side Navbar) -->
+    <!-- Frozen Translucent Top Navigation Bar (Always Visible While Scrolling) -->
     @include('components.admin.top-nav')
+
+    <!-- Spacer so page content starts cleanly below fixed 64px top navbar -->
+    <div class="h-16 shrink-0" aria-hidden="true"></div>
 
     <!-- Main Workspace Area -->
     <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
@@ -35,7 +38,7 @@
         @yield('content')
     </main>
 
-    <!-- Floating Back-to-Top Button (Direct Leopold's Spezialkräuter Video Reference) -->
+    <!-- Floating Back-to-Top Button -->
     <button type="button"
             onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
             class="floating-top-btn"
@@ -46,16 +49,16 @@
         </svg>
     </button>
 
-    <!-- Refined Editorial Institutional Footer -->
-    <footer class="mt-auto border-t border-[#E8E4DC] bg-white/70 backdrop-blur-xs py-7 text-xs text-slate-500">
+    <!-- Refined Institutional Footer -->
+    <footer class="mt-auto border-t border-[#DCE5F6] bg-white/85 backdrop-blur-xs py-7 text-xs text-slate-500">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
             <div class="flex items-center gap-3">
-                <div class="w-7 h-7 rounded-md bg-white p-0.5 border border-[#E8E4DC] shrink-0">
+                <div class="w-8 h-8 rounded-xl bg-[#EEF4FF] p-1 border border-[#C9DCFE] shrink-0">
                     <img src="{{ asset('images/logo-putra-harapan.png') }}" alt="Logo" class="w-full h-full object-contain">
                 </div>
                 <div>
-                    <p class="font-bold text-slate-800 tracking-tight">SIAKRE &mdash; Yayasan Putra Harapan</p>
-                    <p class="text-[11px] text-slate-400">Lembaga Pengembangan Anak (TPA, PAUD, TK, SD, SMP, SMA)</p>
+                    <p class="font-bold text-[#051847] tracking-tight">SIAKRE &mdash; Yayasan Putra Harapan</p>
+                    <p class="text-[11px] text-slate-500">Lembaga Pengembangan Anak (TPA, PAUD, TK, SD, SMP, SMA)</p>
                 </div>
             </div>
             <p class="font-normal text-slate-400 text-[11px]">
@@ -64,8 +67,8 @@
         </div>
     </footer>
 
-    @include('components.shared.file-preview-modal', ['accent' => '#00a2e9', 'accentDark' => '#0b2545'])
-    @include('components.shared.confirm-modal', ['accent' => '#00a2e9', 'accentDark' => '#0b2545'])
+    @include('components.shared.file-preview-modal', ['accent' => '#2563EB', 'accentDark' => '#051847'])
+    @include('components.shared.confirm-modal', ['accent' => '#2563EB', 'accentDark' => '#051847'])
 
     @stack('scripts')
 </body>

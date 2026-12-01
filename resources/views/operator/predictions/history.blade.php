@@ -344,7 +344,7 @@
                                     </span>
                                 </div>
                                 <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                                    Sembunyikan dari daftar aktif agar tidak membingungkan. Data dan berkas tetap aman dan masih bisa dipulihkan lagi kapan saja di tab <strong>Arsip Simulasi</strong>.
+                                    Sembunyikan simulasi dari daftar aktif. Data dan berkas tetap aman dan masih bisa dipulihkan lagi kapan saja di <strong>Arsip Simulasi</strong>.
                                 </p>
                             </div>
                         </button>

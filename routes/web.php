@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AssessmentRegulationController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DocumentMonitoringController;
 use App\Http\Controllers\Admin\OperatorController;
+use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Operator\ArchiveDriveController;
@@ -48,6 +49,13 @@ Route::middleware(['auth', 'admin'])
     ->as('admin.')
     ->group(function (): void {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+        // Profil & Keamanan Akun Administrator Yayasan
+        Route::prefix('profile')->as('profile.')->group(function (): void {
+            Route::get('/', [ProfileController::class, 'edit'])->name('edit');
+            Route::put('/', [ProfileController::class, 'update'])->name('update');
+            Route::put('/password', [ProfileController::class, 'updatePassword'])->name('password');
+        });
 
         // Manajemen Akun Operator & Serah Terima Unit Sekolah
         Route::post('operators/handover', [OperatorController::class, 'handover'])

@@ -16,14 +16,14 @@
         $unitTheme = $jenjang?->themeColors();
     }
 
-    $accentPrimary = $accent ?? ($unitTheme['primary'] ?? '#00A2E9');
-    $accentMid = $unitTheme['mid'] ?? $accentPrimary;
-    $accentDark = $accentDark ?? ($unitTheme['dark'] ?? '#0B2545');
-    $accentDeep = $unitTheme['deep'] ?? ($unitTheme['dark'] ?? '#0B2545');
-    $accentLight = $unitTheme['light'] ?? '#FAF8F5';
-    $accentRowUnread = $unitTheme['light'] ?? '#F4FAFD';
-    $accentBorder = $unitTheme['soft_border'] ?? '#E8E4DC';
-    $linkColor = $unitTheme ? ($unitTheme['dark'] ?? $accentPrimary) : '#00A2E9';
+    $accentPrimary = $accent ?? ($unitTheme['primary'] ?? '#2563EB');
+    $accentMid = $unitTheme['mid'] ?? ($unitTheme ? $accentPrimary : '#1B4CB8');
+    $accentDark = $accentDark ?? ($unitTheme['dark'] ?? '#051847');
+    $accentDeep = $unitTheme['deep'] ?? ($unitTheme['dark'] ?? '#051847');
+    $accentLight = $unitTheme['light'] ?? '#EEF4FF';
+    $accentRowUnread = $unitTheme['light'] ?? '#F4F7FE';
+    $accentBorder = $unitTheme['soft_border'] ?? '#C9DCFE';
+    $linkColor = $unitTheme ? ($unitTheme['dark'] ?? $accentPrimary) : '#1B4CB8';
 @endphp
 
 <div class="relative" x-data="{ openNotif: false, filterTab: 'all' }">
@@ -31,7 +31,7 @@
             @click="openNotif = !openNotif"
             aria-label="Notifikasi"
             class="relative p-2 rounded-xl bg-white border text-slate-700 shadow-2xs transition cursor-pointer hover:opacity-90"
-            style="border-color: {{ $unitTheme ? $accentBorder : '#E8E4DC' }};">
+            style="border-color: {{ $unitTheme ? $accentBorder : '#C9DCFE' }};">
         <svg class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
         </svg>
@@ -52,11 +52,11 @@
          x-transition:leave-start="opacity-100 scale-100 translate-y-0"
          x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
          class="absolute right-0 mt-2 w-80 sm:w-[420px] rounded-2xl bg-white border shadow-2xl z-50 overflow-hidden"
-         style="display: none; border-color: {{ $unitTheme ? $accentBorder : '#E8E4DC' }};">
+         style="display: none; border-color: {{ $unitTheme ? $accentBorder : '#C9DCFE' }};">
 
         <!-- Header with Filter Tabs (Semua vs Belum Dibaca) -->
         <div class="p-3.5 border-b space-y-2.5"
-             style="background-color: {{ $accentLight }}; border-color: {{ $unitTheme ? $accentBorder : '#E8E4DC' }};">
+             style="background-color: {{ $accentLight }}; border-color: {{ $unitTheme ? $accentBorder : '#DCE5F6' }};">
             <div class="flex items-center justify-between gap-2">
                 <p class="text-xs font-bold" style="color: {{ $accentDeep }};">Notifikasi Sistem</p>
                 @if ($unreadCount > 0)
@@ -73,7 +73,7 @@
 
             <!-- Segmented Filter Tabs: Semua vs Belum Dibaca -->
             <div class="flex items-center gap-1.5 p-1 rounded-lg bg-white border"
-                 style="border-color: {{ $unitTheme ? $accentBorder : '#E8E4DC' }};">
+                 style="border-color: {{ $unitTheme ? $accentBorder : '#C9DCFE' }};">
                 <button type="button"
                         @click="filterTab = 'all'"
                         class="flex-1 py-1.5 px-2 rounded-md text-center text-xs font-bold transition cursor-pointer"
@@ -154,7 +154,7 @@
                                 @if ($hasSpecificTarget)
                                     <div class="pt-1.5 flex items-center justify-between gap-2 border-t border-slate-100">
                                         <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white border text-slate-700 truncate max-w-[260px]"
-                                              style="border-color: {{ $unitTheme ? $accentBorder : '#E8E4DC' }};">
+                                              style="border-color: {{ $unitTheme ? $accentBorder : '#C9DCFE' }};">
                                             <svg class="w-3 h-3 shrink-0" style="color: {{ $linkColor }};" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                             </svg>

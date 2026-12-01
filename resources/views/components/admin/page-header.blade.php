@@ -20,11 +20,11 @@
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2.5">
-                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-[#051847] tracking-tight">
                     {{ $title }}
                 </h1>
                 @if ($badge)
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]">
                         {{ $badge }}
                     </span>
                 @endif
