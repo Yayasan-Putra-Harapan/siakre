@@ -619,4 +619,45 @@ class AdminModuleTest extends TestCase
         $admin->refresh();
         $this->assertTrue(Hash::check('newsecure123', $admin->password));
     }
+
+    public function test_admin_upload_pdf_falls_back_to_browser_ocr_when_server_pdf_text_is_garbled_or_watermark(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+
+        // Simulate a scanned PDF whose raw BT..ET stream has >50 characters of scanner watermark noise
+        // without BAN-PDM keywords, while browser PDF.js/Tesseract OCR extracted the genuine instrument text.
+        $garbledPdfContent = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+            ."2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+            ."3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>\nendobj\n"
+            ."4 0 obj\n<< /Length 90 >>\nstream\nBT\n/F1 12 Tf\n(Scanned with Mobile PDF Scanner Watermark Footer Page 1 of 10) Tj\nET\nendstream\nendobj\n%%EOF";
+
+        $browserOcrText = "Instrumen Akreditasi BAN-PDM Dasar dan Menengah Tahun 2026\n"
+            ."Komponen 1: Kinerja Pendidik dalam Mengelola Proses Pembelajaran\n"
+            ."Butir 1.1: Pendidik menyediakan dukungan sosial emosional bagi peserta didik\n"
+            ."Komponen 2: Kepemimpinan Kepala Satuan Pendidikan\n"
+            ."Butir 2.1: Kepala sekolah memfasilitasi supervisi guru secara berkala\n";
+
+        $pdfFile = UploadedFile::fake()->createWithContent('instrumen_scan_camscanner.pdf', $garbledPdfContent);
+
+        $response = $this->actingAs($admin)->post(route('admin.regulations.store'), [
+            'title' => 'Pedoman BAN-PDM DASMEN PDF Watermark Scan',
+            'regulation_number' => 'SK-WATERMARK-01/2026',
+            'year' => 2026,
+            'jenjang' => RegulationScope::Dasmen->value,
+            'input_mode' => 'upload',
+            'grade_a_min' => 91,
+            'grade_b_min' => 81,
+            'grade_c_min' => 71,
+            'file' => $pdfFile,
+            'ocr_extracted_text' => $browserOcrText,
+        ]);
+
+        $regulation = AssessmentRegulation::where('regulation_number', 'SK-WATERMARK-01/2026')->firstOrFail();
+
+        $response->assertRedirect(route('admin.regulations.review', $regulation));
+        $this->assertSame(trim($browserOcrText), $regulation->extracted_raw_text);
+        $regulation->load('components.criteria.questions');
+        $this->assertCount(2, $regulation->components);
+    }
 }

@@ -136,13 +136,12 @@ class AssessmentRegulationController extends Controller
             $rawText = $this->parserService->extractText($absolutePath, $extension);
             $ocrText = $request->string('ocr_extracted_text')->trim()->value();
 
-            // Fallback to in-browser OCR text if backend extracted text is empty or too short (scanned PDF / image photo)
-            if ((empty($rawText) || mb_strlen(trim($rawText)) < 50) && ! empty($ocrText)) {
-                $rawText = $ocrText;
-            }
+            // Check relevance across server text first, then browser-extracted text/OCR,
+            // and finally server-side OCR fallback (pdftoppm/tesseract) so garbage/noise never blocks clean text.
+            $resolved = $this->resolveValidatedDocumentText($absolutePath, $extension, $rawText, $ocrText);
+            $rawText = $resolved['text'];
+            $relevance = $resolved['relevance'];
 
-            // Strict BAN-PDM Relevance Validation Gate: reject non-accreditation files (schedules, invoices, CVs, etc.)
-            $relevance = $this->parserService->validateDocumentRelevance($rawText);
             if (! $relevance['is_valid']) {
                 if ($storedPath && Storage::disk('local')->exists($storedPath)) {
                     Storage::disk('local')->delete($storedPath);
@@ -189,7 +188,9 @@ class AssessmentRegulationController extends Controller
             return $regulation;
         });
 
-        $isOcrUsed = ! empty($request->input('ocr_extracted_text')) && $fileData['extracted_raw_text'] === $request->input('ocr_extracted_text');
+        $isOcrUsed = $inputMode === 'upload'
+            && ! empty($ocrText ?? '')
+            && ($fileData['extracted_raw_text'] ?? null) === ($ocrText ?? null);
 
         $message = $inputMode === 'upload'
             ? ($isOcrUsed
@@ -493,6 +494,69 @@ class AssessmentRegulationController extends Controller
                 }
             }
         }
+    }
+
+    /**
+     * Resolve and validate document text across fast server extraction, browser OCR/PDF text,
+     * and server-side Tesseract OCR fallback so scan noise or missing client OCR does not reject valid files.
+     *
+     * @return array{
+     *     text: string,
+     *     relevance: array{
+     *         is_valid: bool,
+     *         reason: ?string,
+     *         matched_keywords_count: int,
+     *         components_count: int,
+     *         criteria_count: int
+     *     }
+     * }
+     */
+    private function resolveValidatedDocumentText(string $absolutePath, string $extension, string $rawText, string $ocrText): array
+    {
+        $candidates = [];
+
+        if (trim($rawText) !== '') {
+            $backendRelevance = $this->parserService->validateDocumentRelevance($rawText);
+            if ($backendRelevance['is_valid']) {
+                return ['text' => $rawText, 'relevance' => $backendRelevance];
+            }
+            $candidates[] = ['text' => $rawText, 'relevance' => $backendRelevance];
+        }
+
+        if ($ocrText !== '') {
+            $ocrRelevance = $this->parserService->validateDocumentRelevance($ocrText);
+            if ($ocrRelevance['is_valid']) {
+                return ['text' => $ocrText, 'relevance' => $ocrRelevance];
+            }
+            $candidates[] = ['text' => $ocrText, 'relevance' => $ocrRelevance];
+        }
+
+        $serverOcrText = $this->parserService->extractTextWithOcrFallback($absolutePath, $extension);
+        if (trim($serverOcrText) !== '') {
+            $serverOcrRelevance = $this->parserService->validateDocumentRelevance($serverOcrText);
+            if ($serverOcrRelevance['is_valid']) {
+                return ['text' => $serverOcrText, 'relevance' => $serverOcrRelevance];
+            }
+            $candidates[] = ['text' => $serverOcrText, 'relevance' => $serverOcrRelevance];
+        }
+
+        if (empty($candidates)) {
+            return [
+                'text' => '',
+                'relevance' => $this->parserService->validateDocumentRelevance(''),
+            ];
+        }
+
+        usort($candidates, static function (array $a, array $b): int {
+            $kwCmp = $b['relevance']['matched_keywords_count'] <=> $a['relevance']['matched_keywords_count'];
+            if ($kwCmp !== 0) {
+                return $kwCmp;
+            }
+
+            return mb_strlen(trim($b['text'])) <=> mb_strlen(trim($a['text']));
+        });
+
+        return $candidates[0];
     }
 
     /**

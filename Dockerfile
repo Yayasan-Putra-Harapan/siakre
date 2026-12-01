@@ -13,6 +13,9 @@ RUN apk add --no-cache \
     nginx \
     supervisor \
     curl \
+    poppler-utils \
+    tesseract-ocr \
+    tesseract-ocr-data-ind \
     libpng-dev \
     libjpeg-turbo-dev \
     freetype-dev \

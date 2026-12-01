@@ -31,6 +31,25 @@ class BanPdmDocumentParserService
     }
 
     /**
+     * Run server-side Tesseract OCR fallback for uploaded scan images or scanned PDFs
+     * when fast text extraction and client-side OCR did not yield valid content.
+     */
+    public function extractTextWithOcrFallback(string $absolutePath, string $extension): string
+    {
+        $ext = strtolower($extension);
+
+        if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            return $this->runTesseractOnImageFile($absolutePath);
+        }
+
+        if ($ext === 'pdf') {
+            return $this->extractFromScannedPdfWithTesseract($absolutePath);
+        }
+
+        return '';
+    }
+
+    /**
      * Parse extracted BAN-PDM text into structured Components -> Criteria -> Questions (1-4 rating).
      * Automatically applies criterion-level Equal Weighting (1 / N) when no official weights exist.
      *
@@ -118,6 +137,10 @@ class BanPdmDocumentParserService
             'kepala sekolah',
             'kinerja',
             'iklim lingkungan',
+            'kepemimpinan',
+            'kurikulum',
+            'asesmen',
+            'dasmen',
         ];
 
         $matchedKeywords = [];
@@ -844,6 +867,83 @@ class BanPdmDocumentParserService
         }
 
         return $this->extractFromPdfPurePhp($absolutePath);
+    }
+
+    /**
+     * Render up to 12 pages of a scanned PDF via pdftoppm and extract text with Tesseract CLI.
+     */
+    private function extractFromScannedPdfWithTesseract(string $absolutePath): string
+    {
+        if (! is_readable($absolutePath)) {
+            return '';
+        }
+
+        $tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'siakre_ocr_'.bin2hex(random_bytes(8));
+        if (! @mkdir($tempDir, 0755, true) && ! is_dir($tempDir)) {
+            return '';
+        }
+
+        try {
+            $prefix = $tempDir.DIRECTORY_SEPARATOR.'page';
+            $renderProcess = new Process(['pdftoppm', '-png', '-r', '150', '-f', '1', '-l', '12', $absolutePath, $prefix]);
+            $renderProcess->setTimeout(90);
+            $renderProcess->run();
+
+            if (! $renderProcess->isSuccessful()) {
+                return '';
+            }
+
+            $images = glob($tempDir.DIRECTORY_SEPARATOR.'page-*.png') ?: [];
+            natsort($images);
+
+            $chunks = [];
+            foreach ($images as $imagePath) {
+                $pageText = $this->runTesseractOnImageFile($imagePath);
+                if ($pageText !== '') {
+                    $chunks[] = $pageText;
+                }
+            }
+
+            return $this->normalizeText(implode("\n\n", $chunks));
+        } catch (\Throwable) {
+            return '';
+        } finally {
+            foreach (glob($tempDir.DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
+                if (is_file($file)) {
+                    @unlink($file);
+                }
+            }
+            @rmdir($tempDir);
+        }
+    }
+
+    /**
+     * Extract text from a single image file using Tesseract CLI with Indonesian -> English fallback.
+     */
+    private function runTesseractOnImageFile(string $imagePath): string
+    {
+        if (! is_readable($imagePath) || @filesize($imagePath) === 0) {
+            return '';
+        }
+
+        foreach (['ind+eng', 'ind', 'eng'] as $lang) {
+            try {
+                $process = new Process(['tesseract', $imagePath, 'stdout', '-l', $lang, '--psm', '6']);
+                $process->setTimeout(45);
+                $process->run();
+
+                if ($process->isSuccessful()) {
+                    $output = trim($process->getOutput());
+                    if ($output !== '') {
+                        return $this->normalizeText($output);
+                    }
+                }
+            } catch (\Throwable) {
+                return '';
+            }
+        }
+
+        return '';
     }
 
     /**

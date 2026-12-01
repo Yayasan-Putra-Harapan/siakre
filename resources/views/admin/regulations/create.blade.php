@@ -164,6 +164,38 @@
                  }
              },
 
+             async extractPageTextWithLines(page) {
+                 const textContent = await page.getTextContent();
+                 const lines = [];
+                 let currentLine = [];
+                 let lastY = null;
+
+                 for (const item of (textContent.items || [])) {
+                     const str = item.str || '';
+                     const y = Array.isArray(item.transform) ? item.transform[5] : null;
+                     if (lastY !== null && y !== null && Math.abs(y - lastY) > 4 && currentLine.length > 0) {
+                         lines.push(currentLine.join(' ').replace(/\s+/g, ' ').trim());
+                         currentLine = [];
+                     }
+                     if (str.trim() !== '') {
+                         currentLine.push(str);
+                     }
+                     if (item.hasEOL) {
+                         lines.push(currentLine.join(' ').replace(/\s+/g, ' ').trim());
+                         currentLine = [];
+                         lastY = null;
+                     } else if (y !== null) {
+                         lastY = y;
+                     }
+                 }
+
+                 if (currentLine.length > 0) {
+                     lines.push(currentLine.join(' ').replace(/\s+/g, ' ').trim());
+                 }
+
+                 return lines.filter(Boolean).join('\n');
+             },
+
              async inspectPdf(file) {
                  if (typeof window.pdfjsLib === 'undefined') {
                      this.ocrSourceType = 'digital_text';
@@ -184,14 +216,27 @@
                      const checkPagesCount = Math.min(pdfDoc.numPages, 3);
                      for (let i = 1; i <= checkPagesCount; i++) {
                          const page = await pdfDoc.getPage(i);
-                         const textContent = await page.getTextContent();
-                         const textStr = (textContent.items || []).map(item => item.str).join(' ').trim();
-                         totalDigitalChars += textStr.length;
+                         const pageText = await this.extractPageTextWithLines(page);
+                         totalDigitalChars += pageText.length;
                      }
 
-                     if (totalDigitalChars >= 80) {
+                     const avgCharsPerPage = checkPagesCount > 0 ? (totalDigitalChars / checkPagesCount) : 0;
+                     const isSubstantialDigital = avgCharsPerPage >= 120 || (pdfDoc.numPages <= 2 && totalDigitalChars >= 80);
+
+                     if (isSubstantialDigital) {
                          this.ocrSourceType = 'digital_text';
-                         this.ocrStatusText = 'PDF berbasis teks digital terdeteksi (' + pdfDoc.numPages + ' halaman). Server akan mengekstraknya secara otomatis & cepat.';
+                         this.ocrStatusText = 'PDF berbasis teks digital terdeteksi (' + pdfDoc.numPages + ' halaman). Menyimpan cadangan teks...';
+                         const maxExtractPages = Math.min(pdfDoc.numPages, 120);
+                         const extractedPages = [];
+                         for (let pageNum = 1; pageNum <= maxExtractPages; pageNum++) {
+                             const page = await pdfDoc.getPage(pageNum);
+                             const pageText = await this.extractPageTextWithLines(page);
+                             if (pageText.length > 0) {
+                                 extractedPages.push(pageText);
+                             }
+                         }
+                         this.ocrExtractedText = extractedPages.join('\n\n').trim();
+                         this.ocrStatusText = 'PDF berbasis teks digital terdeteksi (' + pdfDoc.numPages + ' halaman). Siap diproses otomatis oleh server & browser.';
                          this.ocrState = 'ready';
                      } else {
                          this.ocrSourceType = 'scanned_pdf';
@@ -306,10 +351,9 @@
                          this.ocrStatusText = 'Memindai halaman ' + pageNum + ' dari ' + pdfDoc.numPages + '...';
 
                          const page = await pdfDoc.getPage(pageNum);
-                         const textContent = await page.getTextContent();
-                         const textStr = (textContent.items || []).map(item => item.str).join(' ').trim();
+                         const textStr = await this.extractPageTextWithLines(page);
 
-                         if (textStr.length >= 60) {
+                         if (textStr.length >= 120) {
                              accumulatedText += textStr + '\n\n';
                          } else {
                              const viewport = page.getViewport({ scale: 1.8 });
@@ -869,10 +913,10 @@
                     Batal
                 </a>
                 <button type="submit"
-                        :disabled="inputMode === 'upload' && ocrState === 'scanning'"
-                        :class="inputMode === 'upload' && ocrState === 'scanning' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'"
+                        :disabled="inputMode === 'upload' && (ocrState === 'inspecting' || ocrState === 'scanning')"
+                        :class="inputMode === 'upload' && (ocrState === 'inspecting' || ocrState === 'scanning') ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'"
                         class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs sm:text-sm shadow-sm shadow-[#2563EB]/25 transition">
-                    <span x-text="inputMode === 'upload' ? (ocrState === 'scanning' ? 'Sedang Memindai Teks (' + ocrProgress + '%)...' : 'Proses Dokumen & Lanjut ke Review →') : 'Simpan Draft & Lanjut ke Review →'"></span>
+                    <span x-text="inputMode === 'upload' ? (ocrState === 'inspecting' ? 'Memeriksa PDF...' : (ocrState === 'scanning' ? 'Sedang Memindai Teks (' + ocrProgress + '%)...' : 'Proses Dokumen & Lanjut ke Review →')) : 'Simpan Draft & Lanjut ke Review →'"></span>
                 </button>
             </div>
         </form>
