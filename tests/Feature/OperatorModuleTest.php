@@ -256,7 +256,7 @@ class OperatorModuleTest extends TestCase
         $this->actingAs($admin)->patch(route('admin.monitoring.update-status', $comp2Doc), [
             'status' => DocumentStatus::Revisi->value,
             'admin_notes' => 'Mohon lengkapi lembar tanda tangan supervisi kepala sekolah pada berkas Komponen 2.',
-        ])->assertRedirect(route('admin.monitoring.show', $comp2Doc));
+        ])->assertRedirect(route('admin.monitoring.prediction.show', $prediction));
 
         // Verify Operator SD received notification & prediction sync status updated to has_revision
         $this->assertSame('has_revision', $prediction->fresh()->admin_sync_status);
@@ -429,7 +429,7 @@ class OperatorModuleTest extends TestCase
             ->assertStatus(200);
 
         // Admin monitoring & regulation pages render zero target="_blank" and support structured preview
-        $this->actingAs($admin)->get(route('admin.monitoring.show', $predDoc))
+        $this->actingAs($admin)->get(route('admin.monitoring.prediction.show', $prediction))
             ->assertStatus(200)
             ->assertSee('open-file-preview')
             ->assertDontSee('target="_blank"', false);
@@ -814,5 +814,418 @@ class OperatorModuleTest extends TestCase
         $this->assertDatabaseMissing('accreditation_predictions', ['id' => $predArchive->id]);
         $this->assertDatabaseMissing('accreditation_documents', ['id' => $archivedDoc->id]);
         Storage::disk('local')->assertMissing($archivedDocPath);
+    }
+
+    public function test_save_only_redirects_to_history_and_pdf_reports_render_for_admin_and_operator(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.report');
+        $smaOperator = $this->createOperator(Jenjang::Sma, 'sma.report');
+
+        $bundle = $this->createActiveDasmenRegulation($admin);
+        $reg = $bundle['regulation'];
+        [$q1, $q2, $q3, $q4] = $bundle['questions'];
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Laporan PDF SD',
+        ])->assertRedirect();
+
+        $prediction = AccreditationPrediction::where('title', 'Simulasi Laporan PDF SD')->firstOrFail();
+
+        // 1. "Simpan Saja" (after_action=stay) redirects cleanly to Riwayat & Hasil
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'after_action' => 'stay',
+            'files' => [UploadedFile::fake()->createWithContent('bukti-laporan-sd.pdf', '%PDF-1.4 SD Report')],
+        ])->assertRedirect(route('operator.predictions.history'))
+            ->assertSessionHas('success');
+
+        // 2. Complete questions & component 2 so SAW breakdown, recommendations, and admin submission exist
+        $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 1,
+            'answers' => [$q1->id => 2, $q2->id => 3],
+        ])->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 2,
+            'after_action' => 'next',
+            'files' => [UploadedFile::fake()->createWithContent('bukti-laporan-k2.pdf', '%PDF-1.4 K2')],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 2,
+            'answers' => [$q3->id => 2, $q4->id => 4],
+        ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+        $prediction->refresh();
+        $doc = $prediction->documents()->firstOrFail();
+
+        // Admin marks document as Revisi with feedback notes
+        $this->actingAs($admin)->patch(route('admin.monitoring.update-status', $doc), [
+            'status' => DocumentStatus::Revisi->value,
+            'admin_notes' => 'Mohon lengkapi tanda tangan kepala sekolah pada halaman akhir.',
+        ])->assertRedirect();
+
+        // 3. Operator show & printable PDF report page contain required metadata, scores, document status, and advice
+        $this->actingAs($sdOperator)->get(route('operator.predictions.show', $prediction))
+            ->assertStatus(200)
+            ->assertSee(route('operator.predictions.report', $prediction), false);
+
+        $this->actingAs($sdOperator)->get(route('operator.predictions.report', $prediction))
+            ->assertStatus(200)
+            ->assertSee('#'.$prediction->id)
+            ->assertSee('SD Putra Harapan')
+            ->assertSee($reg->title)
+            ->assertSee('Rincian Nilai &amp; Status Dokumen', false)
+            ->assertSee('Saran Perbaikan dari Sistem')
+            ->assertSee('bukti-laporan-sd.pdf')
+            ->assertSee(DocumentStatus::Revisi->label())
+            ->assertSee('Mohon lengkapi tanda tangan kepala sekolah pada halaman akhir.');
+
+        // Cross-unit operator isolation stays 403
+        $this->actingAs($smaOperator)->get(route('operator.predictions.report', $prediction))
+            ->assertStatus(403);
+
+        // 4. Admin monitoring show & printable PDF report contain self-assessment answers, scores, status, and admin notes
+        $this->actingAs($admin)->get(route('admin.monitoring.prediction.show', $prediction))
+            ->assertStatus(200)
+            ->assertSee(route('admin.monitoring.prediction.report', $prediction), false);
+
+        $this->actingAs($admin)->get(route('admin.monitoring.prediction.report', $prediction))
+            ->assertStatus(200)
+            ->assertSee('#'.$prediction->id)
+            ->assertSee('SD Putra Harapan')
+            ->assertSee($reg->title)
+            ->assertSee('Jawaban Evaluasi Diri (Self-Assessment)')
+            ->assertSee($q1->question_text)
+            ->assertSee('2/4')
+            ->assertSee(DocumentStatus::Revisi->label())
+            ->assertSee('Mohon lengkapi tanda tangan kepala sekolah pada halaman akhir.');
+    }
+
+    public function test_smp_operator_renders_luminous_light_blue_theme_logo_and_full_features(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $smpOperator = $this->createOperator(Jenjang::Smp, 'smp.full');
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.iso-check');
+
+        $bundle = $this->createActiveDasmenRegulation($admin);
+        $reg = $bundle['regulation'];
+        [$q1, $q2, $q3, $q4] = $bundle['questions'];
+
+        // 1. SMP Dashboard renders SMP official logo & luminous light-blue theme (distinct from Admin & SD)
+        $this->actingAs($smpOperator)->get(route('operator.dashboard'))
+            ->assertStatus(200)
+            ->assertSee('logo-smp-putra-harapan.jpg')
+            ->assertSee('SMP Putra Harapan')
+            ->assertSee('#0EA5E9')
+            ->assertSee('#38BDF8')
+            ->assertSee('#E0F6FF')
+            ->assertDontSee('logo-sd-putra-harapan.jpg')
+            ->assertDontSee('#FF2626')
+            ->assertDontSee('#051847');
+
+        // 2. SMP Drive Sekolah isolated from SD & supports folder/file workflow
+        $this->actingAs($smpOperator)->get(route('operator.drive.index'))
+            ->assertStatus(200)
+            ->assertSee('logo-smp-putra-harapan.jpg')
+            ->assertSee('#0EA5E9');
+
+        $this->actingAs($smpOperator)->post(route('operator.drive.folders.store'), [
+            'name' => 'Arsip SMP Boarding School',
+            'description' => 'Dokumen akreditasi SMP',
+        ])->assertRedirect(route('operator.drive.index'));
+
+        $smpFolder = ArchiveFolder::where('user_id', $smpOperator->id)->firstOrFail();
+
+        $this->actingAs($smpOperator)->post(route('operator.drive.files.store'), [
+            'archive_folder_id' => $smpFolder->id,
+            'title' => 'Program Kerja SMP',
+            'file' => UploadedFile::fake()->createWithContent('proker-smp.pdf', '%PDF-1.4 SMP'),
+        ])->assertRedirect(route('operator.drive.index', ['folder' => $smpFolder->id]));
+
+        $smpFile = ArchiveFile::where('user_id', $smpOperator->id)->firstOrFail();
+        $this->actingAs($sdOperator)->get(route('operator.drive.files.download', $smpFile))->assertStatus(403);
+
+        // 3. SMP Prediction Wizard (Index, Documents, Questions with SMP theme, Result Show, & PDF Report)
+        $this->actingAs($smpOperator)->get(route('operator.predictions.index'))
+            ->assertStatus(200)
+            ->assertSee('#0EA5E9')
+            ->assertDontSee('#FF2626');
+
+        $this->actingAs($smpOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Akreditasi SMP 2026',
+            'academic_year' => '2025/2026',
+        ])->assertRedirect();
+
+        $prediction = AccreditationPrediction::where('title', 'Simulasi Akreditasi SMP 2026')->firstOrFail();
+
+        $this->actingAs($smpOperator)->get(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]))
+            ->assertStatus(200)
+            ->assertSee('#38BDF8')
+            ->assertDontSee('#FF2626');
+
+        $this->actingAs($smpOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'after_action' => 'next',
+            'archive_ids' => [$smpFile->id],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+        $this->actingAs($smpOperator)->get(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]))
+            ->assertStatus(200)
+            ->assertSee('#38BDF8')
+            ->assertDontSee('#FF2626');
+
+        $this->actingAs($smpOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 1,
+            'answers' => [$q1->id => 4, $q2->id => 3],
+        ])->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($smpOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 2,
+            'after_action' => 'next',
+            'files' => [UploadedFile::fake()->createWithContent('supervisi-smp.pdf', '%PDF-1.4 SMP K2')],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($smpOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 2,
+            'answers' => [$q3->id => 4, $q4->id => 4],
+        ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+        $this->actingAs($smpOperator)->get(route('operator.predictions.show', $prediction))
+            ->assertStatus(200)
+            ->assertSee('logo-smp-putra-harapan.jpg')
+            ->assertSee('#38BDF8')
+            ->assertSee('93.8%');
+
+        $this->actingAs($smpOperator)->get(route('operator.predictions.history'))
+            ->assertStatus(200)
+            ->assertSee('Simulasi Akreditasi SMP 2026')
+            ->assertSee('#0EA5E9');
+
+        $this->actingAs($smpOperator)->get(route('operator.predictions.report', $prediction))
+            ->assertStatus(200)
+            ->assertSee('logo-smp-putra-harapan.jpg')
+            ->assertSee('SMP Putra Harapan')
+            ->assertSee($reg->title);
+
+        $this->actingAs($sdOperator)->get(route('operator.predictions.show', $prediction))->assertStatus(403);
+    }
+
+    public function test_sma_operator_renders_arctic_harbor_dark_blue_theme_logo_and_full_features(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $smaOperator = $this->createOperator(Jenjang::Sma, 'sma.full');
+        $smpOperator = $this->createOperator(Jenjang::Smp, 'smp.iso-check');
+
+        $bundle = $this->createActiveDasmenRegulation($admin);
+        $reg = $bundle['regulation'];
+        [$q1, $q2, $q3, $q4] = $bundle['questions'];
+
+        // 1. SMA Dashboard renders SMA official logo & Arctic Harbor dark-blue theme (distinct from Admin #2563EB, SMP #0EA5E9, & SD #FF2626)
+        $this->actingAs($smaOperator)->get(route('operator.dashboard'))
+            ->assertStatus(200)
+            ->assertViewIs('operator.sma.dashboard')
+            ->assertSee('logo-sma-putra-harapan.jpg')
+            ->assertSee('SMA Putra Harapan')
+            ->assertSee('#16314A')
+            ->assertSee('#2E4F6B')
+            ->assertSee('#08131F')
+            ->assertSee('#E8EFF3')
+            ->assertDontSee('logo-sd-putra-harapan.jpg')
+            ->assertDontSee('logo-smp-putra-harapan.jpg')
+            ->assertDontSee('#FF2626')
+            ->assertDontSee('#38BDF8')
+            ->assertDontSee('#0EA5E9')
+            ->assertDontSee('#2563EB')
+            ->assertDontSee('#051847');
+
+        // 2. SMA Drive Sekolah isolated from SMP & supports folder/file workflow
+        $this->actingAs($smaOperator)->get(route('operator.drive.index'))
+            ->assertStatus(200)
+            ->assertViewIs('operator.sma.drive.index')
+            ->assertSee('logo-sma-putra-harapan.jpg')
+            ->assertSee('#16314A');
+
+        $this->actingAs($smaOperator)->post(route('operator.drive.folders.store'), [
+            'name' => 'Arsip SMA Boarding School',
+            'description' => 'Dokumen akreditasi SMA',
+        ])->assertRedirect(route('operator.drive.index'));
+
+        $smaFolder = ArchiveFolder::where('user_id', $smaOperator->id)->firstOrFail();
+
+        $this->actingAs($smaOperator)->post(route('operator.drive.files.store'), [
+            'archive_folder_id' => $smaFolder->id,
+            'title' => 'Program Kerja SMA',
+            'file' => UploadedFile::fake()->createWithContent('proker-sma.pdf', '%PDF-1.4 SMA'),
+        ])->assertRedirect(route('operator.drive.index', ['folder' => $smaFolder->id]));
+
+        $smaFile = ArchiveFile::where('user_id', $smaOperator->id)->firstOrFail();
+        $this->actingAs($smpOperator)->get(route('operator.drive.files.download', $smaFile))->assertStatus(403);
+
+        // 3. SMA Prediction Wizard (Index, Documents, Questions with Arctic Harbor theme, Result Show, & PDF Report)
+        $this->actingAs($smaOperator)->get(route('operator.predictions.index'))
+            ->assertStatus(200)
+            ->assertViewIs('operator.sma.predictions.index')
+            ->assertSee('#16314A')
+            ->assertDontSee('#FF2626')
+            ->assertDontSee('#38BDF8');
+
+        $this->actingAs($smaOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Akreditasi SMA 2026',
+            'academic_year' => '2025/2026',
+        ])->assertRedirect();
+
+        $prediction = AccreditationPrediction::where('title', 'Simulasi Akreditasi SMA 2026')->firstOrFail();
+
+        $this->actingAs($smaOperator)->get(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]))
+            ->assertStatus(200)
+            ->assertViewIs('operator.sma.predictions.documents')
+            ->assertSee('#16314A')
+            ->assertDontSee('#FF2626')
+            ->assertDontSee('#38BDF8');
+
+        $this->actingAs($smaOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'after_action' => 'next',
+            'archive_ids' => [$smaFile->id],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+        $this->actingAs($smaOperator)->get(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]))
+            ->assertStatus(200)
+            ->assertViewIs('operator.sma.predictions.questions')
+            ->assertSee('#16314A')
+            ->assertDontSee('#FF2626')
+            ->assertDontSee('#38BDF8');
+
+        $this->actingAs($smaOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 1,
+            'answers' => [$q1->id => 4, $q2->id => 3],
+        ])->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($smaOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 2,
+            'after_action' => 'next',
+            'files' => [UploadedFile::fake()->createWithContent('supervisi-sma.pdf', '%PDF-1.4 SMA K2')],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($smaOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 2,
+            'answers' => [$q3->id => 4, $q4->id => 4],
+        ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+        $this->actingAs($smaOperator)->get(route('operator.predictions.show', $prediction))
+            ->assertStatus(200)
+            ->assertViewIs('operator.sma.predictions.show')
+            ->assertSee('logo-sma-putra-harapan.jpg')
+            ->assertSee('#08131F')
+            ->assertSee('93.8%');
+
+        $this->actingAs($smaOperator)->get(route('operator.predictions.history'))
+            ->assertStatus(200)
+            ->assertViewIs('operator.sma.predictions.history')
+            ->assertSee('Simulasi Akreditasi SMA 2026')
+            ->assertSee('#16314A');
+
+        $this->actingAs($smaOperator)->get(route('operator.predictions.report', $prediction))
+            ->assertStatus(200)
+            ->assertViewIs('operator.sma.predictions.report')
+            ->assertSee('logo-sma-putra-harapan.jpg')
+            ->assertSee('SMA Putra Harapan')
+            ->assertSee($reg->title);
+
+        $this->actingAs($smpOperator)->get(route('operator.predictions.show', $prediction))->assertStatus(403);
+    }
+
+    public function test_operator_views_resolve_per_jenjang_for_sd_smp_and_sma_with_shared_fallback(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.viewsplit');
+        $smpOperator = $this->createOperator(Jenjang::Smp, 'smp.viewsplit');
+        $smaOperator = $this->createOperator(Jenjang::Sma, 'sma.viewsplit');
+        $tkOperator = $this->createOperator(Jenjang::Tk, 'tk.viewfallback');
+
+        $bundle = $this->createActiveDasmenRegulation($admin);
+        [$q1, $q2, $q3, $q4] = $bundle['questions'];
+
+        foreach ([
+            ['operator' => $sdOperator, 'prefix' => 'operator.sd.', 'title' => 'View Test SD'],
+            ['operator' => $smpOperator, 'prefix' => 'operator.smp.', 'title' => 'View Test SMP'],
+            ['operator' => $smaOperator, 'prefix' => 'operator.sma.', 'title' => 'View Test SMA'],
+        ] as $case) {
+            /** @var User $op */
+            $op = $case['operator'];
+            $prefix = $case['prefix'];
+
+            $this->actingAs($op)->get(route('operator.dashboard'))->assertStatus(200)->assertViewIs($prefix.'dashboard');
+            $this->actingAs($op)->get(route('operator.standby'))->assertStatus(200)->assertViewIs($prefix.'standby');
+            $this->actingAs($op)->get(route('operator.drive.index'))->assertStatus(200)->assertViewIs($prefix.'drive.index');
+            $this->actingAs($op)->get(route('operator.predictions.index'))->assertStatus(200)->assertViewIs($prefix.'predictions.index');
+            $this->actingAs($op)->get(route('operator.predictions.history'))->assertStatus(200)->assertViewIs($prefix.'predictions.history');
+
+            $this->actingAs($op)->post(route('operator.predictions.start'), [
+                'title' => $case['title'],
+                'academic_year' => '2025/2026',
+            ])->assertRedirect();
+
+            $prediction = AccreditationPrediction::where('title', $case['title'])->firstOrFail();
+
+            $this->actingAs($op)
+                ->get(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]))
+                ->assertStatus(200)
+                ->assertViewIs($prefix.'predictions.documents');
+
+            $this->actingAs($op)->post(route('operator.predictions.documents.save', $prediction), [
+                'component_order' => 1,
+                'after_action' => 'next',
+                'files' => [UploadedFile::fake()->createWithContent('bukti-k1.pdf', '%PDF-1.4 Test')],
+            ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+            $this->actingAs($op)
+                ->get(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]))
+                ->assertStatus(200)
+                ->assertViewIs($prefix.'predictions.questions');
+
+            $this->actingAs($op)->post(route('operator.predictions.questions.save', $prediction), [
+                'component_order' => 1,
+                'answers' => [$q1->id => 4, $q2->id => 4],
+            ])->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]));
+
+            $this->actingAs($op)->post(route('operator.predictions.documents.save', $prediction), [
+                'component_order' => 2,
+                'after_action' => 'next',
+                'files' => [UploadedFile::fake()->createWithContent('bukti-k2.pdf', '%PDF-1.4 Test K2')],
+            ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 2]));
+
+            $this->actingAs($op)->post(route('operator.predictions.questions.save', $prediction), [
+                'component_order' => 2,
+                'answers' => [$q3->id => 4, $q4->id => 4],
+            ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+            $this->actingAs($op)->get(route('operator.predictions.show', $prediction))
+                ->assertStatus(200)
+                ->assertViewIs($prefix.'predictions.show');
+
+            $this->actingAs($op)->get(route('operator.predictions.report', $prediction))
+                ->assertStatus(200)
+                ->assertViewIs($prefix.'predictions.report');
+        }
+
+        // Uncustomized units (e.g. TK) continue falling back to shared operator.* views seamlessly
+        $this->actingAs($tkOperator)->get(route('operator.dashboard'))->assertStatus(200)->assertViewIs('operator.dashboard');
+        $this->actingAs($tkOperator)->get(route('operator.standby'))->assertStatus(200)->assertViewIs('operator.standby');
+        $this->actingAs($tkOperator)->get(route('operator.drive.index'))->assertStatus(200)->assertViewIs('operator.drive.index');
+        $this->actingAs($tkOperator)->get(route('operator.predictions.index'))->assertStatus(200)->assertViewIs('operator.predictions.index');
+        $this->actingAs($tkOperator)->get(route('operator.predictions.history'))->assertStatus(200)->assertViewIs('operator.predictions.history');
+
+        $this->assertSame('Drive Sekolah', Jenjang::Sd->driveLabel());
+        $this->assertSame('Drive Sekolah', Jenjang::Smp->driveLabel());
+        $this->assertSame('Drive Sekolah', Jenjang::Sma->driveLabel());
+        $this->assertSame('Simulasi Nilai', Jenjang::Sma->simulationLabel());
+        $this->assertSame('Riwayat & Hasil', Jenjang::Sma->historyLabel());
     }
 }

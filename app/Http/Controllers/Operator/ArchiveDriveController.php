@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Operator\Concerns\ResolvesOperatorViews;
 use App\Models\ArchiveFile;
 use App\Models\ArchiveFolder;
 use App\Models\User;
@@ -18,6 +19,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ArchiveDriveController extends Controller
 {
+    use ResolvesOperatorViews;
+
     /**
      * Display operator's strictly private Yayasan archive drive (folders & files).
      */
@@ -31,7 +34,7 @@ class ArchiveDriveController extends Controller
         if ($request->filled('folder')) {
             $currentFolder = ArchiveFolder::findOrFail($request->integer('folder'));
             $this->ensureFolderOwner($currentFolder, $operator);
-            $breadcrumbs = $this->buildBreadcrumbs($currentFolder);
+            $breadcrumbs = $currentFolder->breadcrumbTrail();
         }
 
         $search = $request->string('search')->trim()->value();
@@ -70,7 +73,7 @@ class ArchiveDriveController extends Controller
         $totalFolders = ArchiveFolder::forSchoolUnit($unitId, $operator->id)->count();
         $totalBytes = (int) ArchiveFile::forSchoolUnit($unitId, $operator->id)->sum('file_size');
 
-        return view('operator.drive.index', [
+        return view($this->resolveOperatorView($operator, 'drive.index'), [
             'operator' => $operator,
             'currentFolder' => $currentFolder,
             'breadcrumbs' => $breadcrumbs,
@@ -273,22 +276,6 @@ class ArchiveDriveController extends Controller
         if (! $file->isAccessibleBy($operator)) {
             abort(403, 'Anda tidak memiliki izin mengakses file arsip milik sekolah lain.');
         }
-    }
-
-    /**
-     * @return list<ArchiveFolder>
-     */
-    private function buildBreadcrumbs(ArchiveFolder $folder): array
-    {
-        $trail = [];
-        $cursor = $folder;
-
-        while ($cursor !== null) {
-            array_unshift($trail, $cursor);
-            $cursor = $cursor->parent_id ? ArchiveFolder::find($cursor->parent_id) : null;
-        }
-
-        return $trail;
     }
 
     private function deleteFolderFilesRecursively(ArchiveFolder $folder): void

@@ -1,5 +1,6 @@
 @php
-    $opJenjang = $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opUnit = $operator->resolvedSchoolUnit();
+    $opJenjang = $opUnit?->jenjang ?? $operator->jenjang ?? \App\Enums\Jenjang::Sd;
     $opTheme = $opJenjang->themeColors();
     $opLogo = $opJenjang->logoPath();
 @endphp
@@ -27,7 +28,7 @@
             <div class="space-y-1.5">
                 <span class="inline-block px-3 py-0.5 rounded-full text-xs font-bold border"
                       style="background-color: {{ $opTheme['light'] }}; color: {{ $opTheme['deep'] ?? $opTheme['dark'] }}; border-color: {{ $opTheme['soft_border'] }};">
-                    Operator {{ $opJenjang->label() }} &bull; {{ $operator->school_name }}
+                    Operator {{ $opJenjang->label() }} &bull; {{ $operator->effectiveSchoolName() }}
                 </span>
 
                 <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">
@@ -41,7 +42,7 @@
             <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-2 text-xs">
                 <div class="flex justify-between gap-2">
                     <span class="text-slate-500">Sekolah:</span>
-                    <span class="font-bold text-slate-900 text-right">{{ $operator->school_name }}</span>
+                    <span class="font-bold text-slate-900 text-right">{{ $operator->effectiveSchoolName() }}</span>
                 </div>
                 <div class="flex justify-between gap-2">
                     <span class="text-slate-500">NPSN:</span>

@@ -4,9 +4,9 @@
 @section('page_title', 'Hasil Simulasi')
 
 @php
-    $opJenjang = $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opUnit = $operator->resolvedSchoolUnit();
+    $opJenjang = $opUnit?->jenjang ?? $operator->jenjang ?? \App\Enums\Jenjang::Sd;
     $opTheme = $opJenjang->themeColors();
-    $isSd = $opJenjang === \App\Enums\Jenjang::Sd;
     $breakdown = $prediction->saw_breakdown ?? [];
     $recommendations = $prediction->recommendations ?? [];
     $syncBadge = $prediction->adminSyncBadge();
@@ -23,7 +23,7 @@
 @endphp
 
 @section('content')
-<div class="max-w-6xl mx-auto space-y-6">
+<div class="space-y-6">
 
     <x-operator.page-header
         :title="$prediction->title"
@@ -31,8 +31,15 @@
         backLabel="Kembali ke Riwayat"
         :badge="$syncBadge['label']">
         <x-slot:actions>
+            <a href="{{ route('operator.predictions.report', $prediction) }}"
+               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                </svg>
+                <span>Cetak / Download PDF</span>
+            </a>
             <a href="{{ route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]) }}"
-               class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#FFC1C1] text-xs font-semibold text-slate-700 transition">
+               class="op-hover-border px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 transition">
                 Perbaiki Dokumen
             </a>
             <a href="{{ route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]) }}"
@@ -68,9 +75,9 @@
         </section>
     @endif
 
-    <!-- Thunderbird Signature Gradient Result Card -->
+    <!-- Featured Gradient Result Card -->
     <section class="rounded-2xl p-6 sm:p-8 text-white shadow-md grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
-             style="{{ $isSd ? 'background: linear-gradient(135deg, #FF5959 0%, #FF2626 48%, #DB0000 100%);' : 'background-color: '.$opTheme['dark'].';' }}">
+             style="background: {{ $opTheme['hero_gradient'] ?? $opTheme['dark'] }};">
         <div class="lg:col-span-7 space-y-3">
             <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold text-white">
                 <span>{{ $prediction->regulation_title_snapshot }}</span>
@@ -116,7 +123,7 @@
             <div class="flex flex-wrap items-center gap-2 shrink-0">
                 @foreach ($components as $idx => $comp)
                     <a href="{{ route('operator.predictions.documents', ['prediction' => $prediction, 'component' => $idx + 1]) }}"
-                       class="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:border-[#FFC1C1] hover:bg-[#FFF0F0]/50 text-slate-800 text-xs font-bold transition">
+                       class="op-hover-tile px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-bold transition">
                         Bagian {{ $idx + 1 }} &rarr;
                     </a>
                 @endforeach
@@ -182,7 +189,7 @@
                                             'name' => $notedDoc->file_name,
                                             'extension' => strtolower($notedDoc->file_extension ?? pathinfo($notedDoc->file_name, PATHINFO_EXTENSION)),
                                         ]) }})"
-                                        class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-[#FFC1C1] transition cursor-pointer">
+                                        class="op-hover-border px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 transition cursor-pointer">
                                     Pratinjau File
                                 </button>
                                 @if ($isRevisionNote)

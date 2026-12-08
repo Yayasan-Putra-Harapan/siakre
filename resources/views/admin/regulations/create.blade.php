@@ -27,7 +27,7 @@
 @endphp
 
 @section('content')
-    <div class="max-w-4xl mx-auto"
+    <div class="w-full"
          x-data="{
              inputMode: '{{ old('input_mode', 'upload') }}',
              components: @js($initialManualComponents),

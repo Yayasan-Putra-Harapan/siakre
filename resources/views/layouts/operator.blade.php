@@ -2,7 +2,7 @@
     $opUser = auth()->user();
     $opUnit = $opUser?->resolvedSchoolUnit();
     $opJenjang = $opUnit?->jenjang ?? $opUser?->jenjang ?? \App\Enums\Jenjang::Sd;
-    $opSchoolName = $opUnit?->name ?? ($opUser?->school_name ?: ($opJenjang->label().' Putra Harapan'));
+    $opSchoolName = $opUnit?->displayName() ?? ($opUser?->effectiveSchoolName() ?? $opJenjang->displayUnitName());
     $opTheme = $opJenjang->themeColors();
     $opLogo = $opJenjang->logoPath();
 @endphp
@@ -34,18 +34,22 @@
             --op-deep: {{ $opTheme['deep'] ?? $opTheme['dark'] }};
             --op-ink: {{ $opTheme['ink'] ?? $opTheme['dark'] }};
             --op-light: {{ $opTheme['light'] }};
+            --op-bg-tint: {{ $opTheme['bg_tint'] ?? $opTheme['light'] }};
             --op-tint-100: {{ $opTheme['tint_100'] ?? $opTheme['light'] }};
             --op-tint-200: {{ $opTheme['tint_200'] ?? $opTheme['soft_border'] }};
             --op-tint-400: {{ $opTheme['tint_400'] ?? $opTheme['primary'] }};
             --op-border: {{ $opTheme['soft_border'] }};
+            --op-hero-gradient: {{ $opTheme['hero_gradient'] ?? $opTheme['dark'] }};
+            --op-hover-shadow: {{ $opTheme['hover_shadow'] ?? 'rgba(15, 23, 42, 0.08)' }};
+            --op-ring-shadow: {{ $opTheme['ring_shadow'] ?? 'rgba(37, 99, 235, 0.16)' }};
             --op-brand-red: {{ $opTheme['brand_red'] ?? '#DC2626' }};
         }
     </style>
 </head>
-<body class="operator-shell antialiased font-sans text-slate-800 flex flex-col min-h-screen selection:bg-[#FFDDDD] selection:text-[#900C0C]">
+<body class="operator-shell antialiased font-sans text-slate-800 flex flex-col min-h-screen">
 
     <!-- Frozen Top Navigation Bar (Always Visible While Scrolling Down) -->
-    @include('components.operator.top-nav', [
+    @includeFirst(["components.operator.{$opJenjang->value}.top-nav", 'components.operator.top-nav'], [
         'opUser' => $opUser,
         'opJenjang' => $opJenjang,
         'opSchoolName' => $opSchoolName,
@@ -57,7 +61,7 @@
     <div class="h-16 shrink-0" aria-hidden="true"></div>
 
     <!-- Main Workspace Area -->
-    <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9">
+    <main class="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <!-- Toast Notifications -->
         @include('components.admin.toast')
 
@@ -79,7 +83,7 @@
 
     <!-- Clean Minimal Footer -->
     <footer class="mt-auto border-t border-slate-200/80 bg-white py-6 text-xs text-slate-500">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+        <div class="w-full px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
             <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-lg bg-white p-1 border border-slate-200 shrink-0 flex items-center justify-center overflow-hidden">
                     <img src="{{ $opLogo }}" alt="Logo {{ $opJenjang->label() }}" class="w-full h-full object-contain">

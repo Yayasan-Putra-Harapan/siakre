@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Jenjang;
 use App\Enums\RegulationScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,14 +20,24 @@ class SchoolUnit extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'master_unit_id',
         'code',
+        'master_code',
         'jenjang',
+        'master_jenjang',
         'regulation_scope',
         'name',
         'npsn',
+        'headmaster_name',
+        'phone',
+        'email',
+        'address',
+        'student_count',
+        'staff_count',
         'logo_path',
         'theme_color',
         'is_active',
+        'master_synced_at',
     ];
 
     /**
@@ -40,7 +51,48 @@ class SchoolUnit extends Model
             'jenjang' => Jenjang::class,
             'regulation_scope' => RegulationScope::class,
             'is_active' => 'boolean',
+            'student_count' => 'integer',
+            'staff_count' => 'integer',
+            'master_synced_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Scope query to order school units canonically from TPA through SMA.
+     */
+    public function scopeOrderedByJenjang(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw(Jenjang::orderSqlCase('jenjang'))
+            ->orderBy('id');
+    }
+
+    /**
+     * Short display code aligned with BAN-PDM accreditation terminology (TPA, PAUD, TK, SD, SMP, SMA).
+     * Database columns (code, master_code) remain intact for Master Data API integration.
+     */
+    public function displayCode(): string
+    {
+        return $this->jenjang->label();
+    }
+
+    /**
+     * Canonical Master Data unit code preserved for outbound Yayasan API payloads.
+     */
+    public function masterCode(): string
+    {
+        return $this->master_code ?: $this->jenjang->label();
+    }
+
+    /**
+     * Presentation unit name mapped cleanly for SIAKRE UI without altering synced MDM database values.
+     */
+    public function displayName(): string
+    {
+        return match ($this->jenjang) {
+            Jenjang::Tpa, Jenjang::Paud => $this->jenjang->displayUnitName(),
+            default => $this->name ?: $this->jenjang->displayUnitName(),
+        };
     }
 
     /**
@@ -58,7 +110,12 @@ class SchoolUnit extends Model
                 'regulation_scope' => $jenjang->regulationScope(),
                 'name' => $name ?: $defaultName,
                 'npsn' => $npsn,
-                'logo_path' => $jenjang === Jenjang::Sd ? 'images/logo-sd-putra-harapan.jpg' : 'images/logo-putra-harapan.png',
+                'logo_path' => match ($jenjang) {
+                    Jenjang::Sd => 'images/logo-sd-putra-harapan.jpg',
+                    Jenjang::Smp => 'images/logo-smp-putra-harapan.jpg',
+                    Jenjang::Sma => 'images/logo-sma-putra-harapan.jpg',
+                    default => 'images/logo-putra-harapan.png',
+                },
                 'theme_color' => $theme['primary'],
                 'is_active' => true,
             ]
@@ -87,13 +144,44 @@ class SchoolUnit extends Model
     }
 
     /**
-     * Current active SISPENA operator assignment holding access to this school unit.
+     * Current active SISPENA operator assignment (legacy/single reference).
      */
     public function activeAssignment(): HasOne
     {
         return $this->hasOne(OperatorAssignment::class, 'school_unit_id')
             ->where('is_active', true)
             ->latestOfMany();
+    }
+
+    /**
+     * All active SISPENA operators currently assigned to collaborate on this school unit.
+     */
+    public function activeAssignments(): HasMany
+    {
+        return $this->hasMany(OperatorAssignment::class, 'school_unit_id')
+            ->where('is_active', true)
+            ->orderBy('id');
+    }
+
+    /**
+     * User IDs currently linked to this school unit (used for resolving legacy null school_unit_id drive rows).
+     *
+     * @return list<int>
+     */
+    public function memberUserIds(): array
+    {
+        return User::query()
+            ->where('school_unit_id', $this->id)
+            ->orWhere(function (Builder $q): void {
+                $q->whereNull('school_unit_id')->where('jenjang', $this->jenjang->value);
+            })
+            ->orWhereHas('operatorAssignments', function (Builder $q): void {
+                $q->where('school_unit_id', $this->id)->where('is_active', true);
+            })
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values()
+            ->all();
     }
 
     /**

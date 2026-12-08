@@ -4,15 +4,15 @@
 @section('page_title', 'Upload Dokumen Bagian ' . $componentOrder)
 
 @php
-    $opJenjang = $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opUnit = $operator->resolvedSchoolUnit();
+    $opJenjang = $opUnit?->jenjang ?? $operator->jenjang ?? \App\Enums\Jenjang::Sd;
     $opTheme = $opJenjang->themeColors();
-    $isSd = $opJenjang === \App\Enums\Jenjang::Sd;
     $isRepairMode = $prediction->status === 'calculated';
     $attachedArchiveIds = $componentDocuments->pluck('archive_file_id')->filter()->all();
 @endphp
 
 @section('content')
-<div class="max-w-5xl mx-auto space-y-6">
+<div class="space-y-6">
 
     <x-operator.page-header
         :title="$prediction->title"
@@ -21,11 +21,11 @@
         :backLabel="$isRepairMode ? 'Kembali ke Hasil' : 'Kembali ke Menu Simulasi'"
         :badge="$componentDocuments->count() . ' Berkas Terpasang'" />
 
-    @include('operator.predictions._stepper', ['activePhase' => 'documents'])
+    @includeFirst(["operator.{$opJenjang->value}.predictions._stepper", 'operator.predictions._stepper'], ['activePhase' => 'documents'])
 
     <!-- Active Component Card -->
     <section class="rounded-2xl p-6 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-             style="{{ $isSd ? 'background: linear-gradient(135deg, #FF5959 0%, #FF2626 55%, #DB0000 100%);' : 'background-color: '.$opTheme['dark'].';' }}">
+             style="background: {{ $opTheme['hero_gradient'] ?? $opTheme['dark'] }};">
         <div class="space-y-1.5">
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white uppercase tracking-wider inline-block">
                 Bagian {{ $componentOrder }} dari {{ $totalComponents }}
@@ -122,7 +122,7 @@
                                         'name' => $doc->file_name,
                                         'extension' => strtolower($doc->file_extension ?? pathinfo($doc->file_name, PATHINFO_EXTENSION)),
                                     ]) }})"
-                                    class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs hover:border-[#FFC1C1] cursor-pointer">
+                                    class="op-hover-border px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs cursor-pointer">
                                 Pratinjau
                             </button>
 
@@ -134,7 +134,7 @@
                                   data-confirm-variant="danger">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="px-2.5 py-1.5 rounded-xl hover:bg-[#FFF0F0] text-xs font-bold cursor-pointer" style="color: {{ $opTheme['dark'] }};">
+                                <button type="submit" class="op-hover-row px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer" style="color: {{ $opTheme['dark'] }};">
                                     Hapus
                                 </button>
                             </form>
@@ -191,13 +191,13 @@
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Judul Dokumen (Opsional)</label>
                         <input type="text" name="document_title"
                                placeholder="Kosongkan untuk pakai nama file"
-                               class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                               class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none transition">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan (Opsional)</label>
                         <input type="text" name="description"
                                placeholder="Catatan tambahan"
-                               class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                               class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none transition">
                     </div>
                 </div>
             </div>
@@ -216,7 +216,7 @@
                         <input type="text"
                                x-model="archiveSearch"
                                placeholder="Cari file di Drive..."
-                               class="w-full sm:w-64 px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                               class="w-full sm:w-64 px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none transition">
                     @endif
                 </div>
 
@@ -240,7 +240,7 @@
                                 ]);
                             @endphp
                             <div x-show="archiveSearch === '' || {{ \Illuminate\Support\Js::from($searchHaystack) }}.includes(archiveSearch.toLowerCase())"
-                                 class="p-3 sm:px-4 flex items-center justify-between gap-3 hover:bg-[#FFF0F0]/35 transition">
+                                 class="op-hover-row p-3 sm:px-4 flex items-center justify-between gap-3 transition">
                                 <label class="flex items-center gap-3 min-w-0 flex-1 {{ $isAlreadyOnComp ? 'opacity-60' : 'cursor-pointer' }}">
                                     <input type="checkbox"
                                            name="archive_ids[]"
@@ -267,7 +267,7 @@
 
                                 <button type="button"
                                         @click="$dispatch('open-file-preview', {{ $afPreviewPayload }})"
-                                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-[#FFC1C1] text-slate-700 font-semibold text-xs shrink-0 cursor-pointer">
+                                        class="op-hover-border px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold text-xs shrink-0 cursor-pointer">
                                     Pratinjau
                                 </button>
                             </div>

@@ -284,9 +284,13 @@ class AssessmentRegulationController extends Controller
                 ->with('success', 'Aturan pedoman BAN-PDM "'.$regulation->title.'" berhasil disahkan dan diaktifkan untuk jenjang '.$regulation->scope_label.'! Aturan aktif sebelumnya otomatis dipindahkan ke Riwayat.');
         }
 
+        $successMessage = $regulation->is_active
+            ? 'Perubahan komponen, bobot SAW, kriteria, dan pertanyaan pada pedoman aktif "'.$regulation->title.'" berhasil disimpan.'
+            : 'Perubahan komponen, bobot SAW, kriteria, dan pertanyaan draft "'.$regulation->title.'" berhasil disimpan.';
+
         return redirect()
-            ->route('admin.regulations.review', $regulation)
-            ->with('success', 'Perubahan komponen, bobot SAW, kriteria, dan pertanyaan berhasil disimpan.');
+            ->route('admin.regulations.index')
+            ->with('success', $successMessage);
     }
 
     /**

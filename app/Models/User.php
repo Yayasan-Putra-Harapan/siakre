@@ -24,11 +24,16 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
+        'master_user_id',
         'name',
+        'username',
         'email',
         'password',
         'role',
+        'master_role',
         'school_unit_id',
+        'master_unit_id',
+        'master_karyawan_id',
         'jenjang',
         'school_name',
         'npsn',
@@ -36,6 +41,8 @@ class User extends Authenticatable
         'avatar',
         'is_active',
         'last_login_at',
+        'master_synced_at',
+        'invite_claimed_at',
     ];
 
     /**
@@ -58,11 +65,29 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'master_synced_at' => 'datetime',
+            'invite_claimed_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
             'role' => UserRole::class,
             'jenjang' => Jenjang::class,
         ];
+    }
+
+    /**
+     * Check whether this operator has set their personal access password via an invite claim link.
+     */
+    public function hasClaimedInvitePassword(): bool
+    {
+        return $this->invite_claimed_at !== null && ! empty($this->password);
+    }
+
+    /**
+     * Check whether this user identity originates from Yayasan Master Data.
+     */
+    public function isMasterManaged(): bool
+    {
+        return $this->master_user_id !== null;
     }
 
     /**
@@ -139,20 +164,24 @@ class User extends Authenticatable
     }
 
     /**
-     * Effective school unit name prioritizing assigned SchoolUnit.
+     * Effective school unit name prioritizing UI-aligned SchoolUnit presentation name.
      */
     public function effectiveSchoolName(): string
     {
         $unit = $this->resolvedSchoolUnit();
         if ($unit !== null) {
-            return $unit->name;
+            return $unit->displayName();
+        }
+
+        if ($this->jenjang === Jenjang::Tpa || $this->jenjang === Jenjang::Paud) {
+            return $this->jenjang->displayUnitName();
         }
 
         if ($this->school_name) {
             return $this->school_name;
         }
 
-        return $this->jenjang ? ($this->jenjang->label().' Putra Harapan') : 'Putra Harapan';
+        return $this->jenjang ? $this->jenjang->displayUnitName() : 'Putra Harapan';
     }
 
     /**
@@ -161,6 +190,18 @@ class User extends Authenticatable
     public function scopeOperators(Builder $query): Builder
     {
         return $query->where('role', UserRole::Operator->value);
+    }
+
+    /**
+     * Scope a query to order users by canonical school level (TPA -> PAUD/PG -> TK -> SD -> SMP -> SMA).
+     */
+    public function scopeOrderedByJenjang(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw(Jenjang::orderSqlCase('jenjang'))
+            ->orderByDesc('is_active')
+            ->orderBy('school_name')
+            ->orderBy('name');
     }
 
     /**
@@ -186,6 +227,26 @@ class User extends Authenticatable
     {
         return $this->hasOne(OperatorAssignment::class, 'user_id')
             ->where('is_active', true)
+            ->latestOfMany();
+    }
+
+    /**
+     * All SIAKRE onboarding invitations issued for this user.
+     */
+    public function operatorInvitations(): HasMany
+    {
+        return $this->hasMany(OperatorInvitation::class, 'user_id')->latest('id');
+    }
+
+    /**
+     * Latest open, unclaimed, unexpired invitation for this operator.
+     */
+    public function pendingInvitation(): HasOne
+    {
+        return $this->hasOne(OperatorInvitation::class, 'user_id')
+            ->whereNull('claimed_at')
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
             ->latestOfMany();
     }
 

@@ -4,7 +4,8 @@
 @section('page_title', 'Riwayat & Hasil')
 
 @php
-    $opJenjang = $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opUnit = $operator->resolvedSchoolUnit();
+    $opJenjang = $opUnit?->jenjang ?? $operator->jenjang ?? \App\Enums\Jenjang::Sd;
     $opTheme = $opJenjang->themeColors();
     $isArchiveView = ($view ?? 'aktif') === 'arsip';
 @endphp
@@ -137,7 +138,7 @@
                         </a>
                         @if (($archivedCount ?? 0) > 0)
                             <a href="{{ route('operator.predictions.history', ['view' => 'arsip']) }}"
-                               class="inline-flex items-center px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:border-[#FFC1C1]">
+                               class="op-hover-border inline-flex items-center px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold">
                                 Buka Arsip ({{ $archivedCount }})
                             </a>
                         @endif
@@ -156,7 +157,7 @@
                             'initialStage' => $isArchiveView ? 'confirm_delete' : 'choice',
                         ]);
                     @endphp
-                    <div class="p-5 hover:bg-[#FFF0F0]/35 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="op-hover-row p-5 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div class="min-w-0 flex-1 space-y-2">
                             <div class="flex flex-wrap items-center gap-2">
                                 @if ($pred->status === 'calculated')
@@ -218,7 +219,7 @@
                                 </a>
                                 @if (! $isArchiveView)
                                     <a href="{{ route('operator.predictions.documents', ['prediction' => $pred, 'component' => 1]) }}"
-                                       class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#FFC1C1] text-slate-700 text-xs font-semibold transition">
+                                       class="op-hover-border px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold transition">
                                         Perbaiki
                                     </a>
                                 @endif

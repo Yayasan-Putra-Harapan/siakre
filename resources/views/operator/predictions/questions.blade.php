@@ -4,9 +4,9 @@
 @section('page_title', 'Pertanyaan Bagian ' . $componentOrder)
 
 @php
-    $opJenjang = $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opUnit = $operator->resolvedSchoolUnit();
+    $opJenjang = $opUnit?->jenjang ?? $operator->jenjang ?? \App\Enums\Jenjang::Sd;
     $opTheme = $opJenjang->themeColors();
-    $isSd = $opJenjang === \App\Enums\Jenjang::Sd;
     $isRepairMode = $prediction->status === 'calculated';
 
     $initialAnsweredMap = [];
@@ -20,7 +20,7 @@
 @endphp
 
 @section('content')
-<div class="max-w-5xl mx-auto space-y-6"
+<div class="space-y-6"
      x-data="{
         answeredMap: @js($initialAnsweredMap),
         totalQuestions: {{ $totalQuestionsInComp }},
@@ -42,12 +42,12 @@
         :backLabel="'Kembali ke Upload Dokumen Bagian ' . $componentOrder"
         :badge="'Bagian ' . $componentOrder . ' • ' . $totalQuestionsInComp . ' Soal'" />
 
-    @include('operator.predictions._stepper', ['activePhase' => 'questions'])
+    @includeFirst(["operator.{$opJenjang->value}.predictions._stepper", 'operator.predictions._stepper'], ['activePhase' => 'questions'])
 
     <!-- Progress Bar + Reference Files -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-4 rounded-2xl p-5 text-white flex flex-col justify-between space-y-3 shadow-sm"
-             style="{{ $isSd ? 'background: linear-gradient(135deg, #FF5959 0%, #FF2626 50%, #DB0000 100%);' : 'background-color: '.$opTheme['dark'].';' }}">
+             style="background: {{ $opTheme['hero_gradient'] ?? $opTheme['dark'] }};">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-bold uppercase tracking-wider text-white/85">Progres Pengisian</span>
                 <span class="text-sm font-extrabold" x-text="progressPct + '%'"></span>
@@ -79,7 +79,7 @@
                                 'name' => $cDoc->file_name,
                                 'extension' => strtolower($cDoc->file_extension ?? pathinfo($cDoc->file_name, PATHINFO_EXTENSION)),
                             ]) }})"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold hover:border-[#FFC1C1] hover:bg-[#FFF0F0]/50 transition cursor-pointer">
+                            class="op-hover-tile inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold transition cursor-pointer">
                         <span class="truncate max-w-[200px]">{{ $cDoc->document_title ?: $cDoc->file_name }}</span>
                     </button>
                 @endforeach
@@ -113,11 +113,12 @@
                     @foreach ($crit->questions as $q)
                         @php
                             $savedRating = old("answers.{$q->id}", $answersByQuestion[$q->id] ?? null);
+                            $scalePalette = $opTheme['scale_colors'] ?? [];
                             $scales = [
-                                1 => ['label' => $q->scale_1_label ?: 'Kurang', 'activeBg' => '#AF0505'],
-                                2 => ['label' => $q->scale_2_label ?: 'Cukup Baik', 'activeBg' => '#DB0000'],
-                                3 => ['label' => $q->scale_3_label ?: 'Baik', 'activeBg' => '#FC0606'],
-                                4 => ['label' => $q->scale_4_label ?: 'Sangat Baik', 'activeBg' => '#FF2626'],
+                                1 => ['label' => $q->scale_1_label ?: 'Kurang', 'activeBg' => $scalePalette[1] ?? $opTheme['deep']],
+                                2 => ['label' => $q->scale_2_label ?: 'Cukup Baik', 'activeBg' => $scalePalette[2] ?? $opTheme['dark']],
+                                3 => ['label' => $q->scale_3_label ?: 'Baik', 'activeBg' => $scalePalette[3] ?? $opTheme['mid']],
+                                4 => ['label' => $q->scale_4_label ?: 'Sangat Baik', 'activeBg' => $scalePalette[4] ?? $opTheme['primary']],
                             ];
                         @endphp
 
@@ -129,7 +130,7 @@
 
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                                 @foreach ($scales as $val => $scaleMeta)
-                                    <label class="relative flex flex-col items-center justify-center rounded-xl border cursor-pointer transition text-center bg-white border-slate-200 hover:border-[#FFC1C1] overflow-hidden has-[:checked]:border-transparent has-[:checked]:shadow-sm">
+                                    <label class="op-hover-border relative flex flex-col items-center justify-center rounded-xl border cursor-pointer transition text-center bg-white border-slate-200 overflow-hidden has-[:checked]:border-transparent has-[:checked]:shadow-sm">
                                         <input type="radio"
                                                name="answers[{{ $q->id }}]"
                                                value="{{ $val }}"
@@ -142,7 +143,7 @@
                                             <span class="text-[11px] font-semibold text-slate-500 mt-1">{{ $scaleMeta['label'] }}</span>
                                         </span>
                                         <span class="hidden peer-checked:flex flex-col items-center justify-center w-full py-2.5 px-2 text-white"
-                                              style="background-color: {{ $isSd ? $scaleMeta['activeBg'] : $opTheme['primary'] }};">
+                                              style="background-color: {{ $scaleMeta['activeBg'] }};">
                                             <span class="text-lg font-extrabold leading-none">{{ $val }}</span>
                                             <span class="text-[11px] font-bold mt-1">{{ $scaleMeta['label'] }}</span>
                                         </span>

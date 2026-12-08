@@ -8,7 +8,10 @@ use App\Enums\RegulationScope;
 use App\Enums\RegulationStatus;
 use App\Enums\UserRole;
 use App\Models\AccreditationDocument;
+use App\Models\ArchiveFile;
+use App\Models\ArchiveFolder;
 use App\Models\AssessmentRegulation;
+use App\Models\SchoolUnit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -178,14 +181,14 @@ class AdminModuleTest extends TestCase
         $indexResponse->assertDontSee('Surat Internal Non Prediksi');
 
         $this->actingAs($admin)->get(route('admin.monitoring.show', $nonPredictionDoc))->assertStatus(404);
-        $this->actingAs($admin)->get(route('admin.monitoring.show', $predictionDoc))->assertStatus(200);
+        $this->actingAs($admin)->get(route('admin.monitoring.show', $predictionDoc))->assertRedirect(route('admin.monitoring.index'));
 
         $updateResponse = $this->actingAs($admin)->patch(route('admin.monitoring.update-status', $predictionDoc), [
             'status' => DocumentStatus::Valid->value,
             'admin_notes' => 'Berkas sudah lengkap untuk prediksi.',
         ]);
 
-        $updateResponse->assertRedirect(route('admin.monitoring.show', $predictionDoc));
+        $updateResponse->assertRedirect(route('admin.monitoring.index'));
         $this->assertDatabaseHas('accreditation_documents', [
             'id' => $predictionDoc->id,
             'status' => DocumentStatus::Valid->value,
@@ -659,5 +662,230 @@ class AdminModuleTest extends TestCase
         $this->assertSame(trim($browserOcrText), $regulation->extracted_raw_text);
         $regulation->load('components.criteria.questions');
         $this->assertCount(2, $regulation->components);
+    }
+
+    public function test_admin_can_monitor_read_only_school_drives_strictly_isolated_per_unit(): void
+    {
+        Storage::fake('local');
+
+        $admin = $this->createAdmin();
+        $sdUnit = SchoolUnit::resolveForJenjang(Jenjang::Sd, 'SD Putra Harapan', '20201002');
+        $smaUnit = SchoolUnit::resolveForJenjang(Jenjang::Sma, 'SMA Putra Harapan', '20201004');
+
+        $sdOperator = User::factory()->create([
+            'name' => 'Operator SD Hebat',
+            'email' => 'op.sd.drive@test.com',
+            'password' => Hash::make('password'),
+            'role' => UserRole::Operator,
+            'school_unit_id' => $sdUnit->id,
+            'jenjang' => Jenjang::Sd,
+            'school_name' => $sdUnit->name,
+            'is_active' => true,
+        ]);
+
+        $smaOperator = User::factory()->create([
+            'name' => 'Operator SMA Hebat',
+            'email' => 'op.sma.drive@test.com',
+            'password' => Hash::make('password'),
+            'role' => UserRole::Operator,
+            'school_unit_id' => $smaUnit->id,
+            'jenjang' => Jenjang::Sma,
+            'school_name' => $smaUnit->name,
+            'is_active' => true,
+        ]);
+
+        // Operators cannot access Admin's Drive Sekolah route (403)
+        $this->actingAs($sdOperator)->get(route('admin.drives.index'))->assertStatus(403);
+
+        // SD Operator uploads folder & TXT file into SD Drive
+        $this->actingAs($sdOperator)->post(route('operator.drive.folders.store'), [
+            'name' => 'Folder SD Rahasia',
+            'description' => 'Arsip khusus lembaga SD',
+        ])->assertRedirect(route('operator.drive.index'));
+
+        $sdFolder = ArchiveFolder::where('school_unit_id', $sdUnit->id)->firstOrFail();
+
+        $this->actingAs($sdOperator)->post(route('operator.drive.files.store'), [
+            'archive_folder_id' => $sdFolder->id,
+            'title' => 'Catatan Mutu SD Terpadu',
+            'file' => UploadedFile::fake()->createWithContent('catatan-sd.txt', "Dokumen internal lembaga SD\nBaris dua verifikasi."),
+        ])->assertRedirect(route('operator.drive.index', ['folder' => $sdFolder->id]));
+
+        $sdFile = ArchiveFile::where('school_unit_id', $sdUnit->id)->firstOrFail();
+
+        // SMA Operator uploads folder & PDF file into SMA Drive
+        $this->actingAs($smaOperator)->post(route('operator.drive.folders.store'), [
+            'name' => 'Folder SMA Rahasia',
+        ])->assertRedirect(route('operator.drive.index'));
+
+        $smaFolder = ArchiveFolder::where('school_unit_id', $smaUnit->id)->firstOrFail();
+
+        $this->actingAs($smaOperator)->post(route('operator.drive.files.store'), [
+            'archive_folder_id' => $smaFolder->id,
+            'title' => 'Dokumen Rahasia SMA',
+            'file' => UploadedFile::fake()->createWithContent('rahasia-sma.pdf', '%PDF-1.4 SMA'),
+        ])->assertRedirect(route('operator.drive.index', ['folder' => $smaFolder->id]));
+
+        // 1. Admin opens Drive Sekolah -> sees canonical unit switcher TPA..SMA and scoped SD folders ONLY
+        $this->actingAs($admin)
+            ->get(route('admin.drives.index', ['unit' => $sdUnit->id]))
+            ->assertStatus(200)
+            ->assertSee('Drive Sekolah')
+            ->assertSee('Mode Pantau (Read-Only)')
+            ->assertSeeInOrder(['TPA', 'PAUD', 'TK', 'SD', 'SMP', 'SMA'])
+            ->assertSee('Folder SD Rahasia')
+            ->assertDontSee('Folder SMA Rahasia')
+            ->assertDontSee('Dokumen Rahasia SMA')
+            ->assertDontSee('Upload File')
+            ->assertDontSee('Buat Folder');
+
+        // 2. Admin searches inside SD unit -> SMA records remain strictly invisible
+        $this->actingAs($admin)
+            ->get(route('admin.drives.index', ['unit' => $sdUnit->id, 'search' => 'Rahasia']))
+            ->assertStatus(200)
+            ->assertSee('Folder SD Rahasia')
+            ->assertDontSee('Folder SMA Rahasia')
+            ->assertDontSee('Dokumen Rahasia SMA');
+
+        // 3. Admin drills into SD folder -> sees file + uploader + Pratinjau/Unduh (no rename/delete!)
+        $this->actingAs($admin)
+            ->get(route('admin.drives.index', ['unit' => $sdUnit->id, 'folder' => $sdFolder->id]))
+            ->assertStatus(200)
+            ->assertSee('Catatan Mutu SD Terpadu')
+            ->assertSee('Operator SD Hebat')
+            ->assertSee('Pratinjau')
+            ->assertSee('Unduh')
+            ->assertDontSee('Ubah Nama')
+            ->assertDontSee('operator/drive');
+
+        // 4. Cross-unit isolation checks return 403
+        $this->actingAs($admin)
+            ->get(route('admin.drives.index', ['unit' => $sdUnit->id, 'folder' => $smaFolder->id]))
+            ->assertStatus(403);
+        $this->actingAs($admin)
+            ->get(route('admin.drives.files.preview', [$smaUnit, $sdFile]))
+            ->assertStatus(403);
+        $this->actingAs($admin)
+            ->get(route('admin.drives.files.download', [$smaUnit, $sdFile]))
+            ->assertStatus(403);
+
+        // 5. Admin can preview & download SD file in read-only mode
+        $this->actingAs($admin)
+            ->getJson(route('admin.drives.files.preview', [$sdUnit, $sdFile]).'?structured=1')
+            ->assertStatus(200)
+            ->assertJsonPath('mode', 'text')
+            ->assertSee('Dokumen internal lembaga SD');
+
+        $this->actingAs($admin)
+            ->get(route('admin.drives.files.download', [$sdUnit, $sdFile]))
+            ->assertStatus(200);
+
+        // 6. Write HTTP methods are not permitted on Admin School Drive & Operator Drive stays 403 for Admin
+        $this->actingAs($admin)->post('/admin/drive-sekolah', [])->assertStatus(405);
+        $this->actingAs($admin)->delete('/admin/drive-sekolah', [])->assertStatus(405);
+        $this->actingAs($admin)->get(route('operator.drive.index'))->assertStatus(403);
+    }
+
+    public function test_saving_regulation_structure_from_review_redirects_to_index_and_adapts_footer_by_status(): void
+    {
+        $admin = $this->createAdmin();
+
+        $regulation = AssessmentRegulation::create([
+            'title' => 'Pedoman Uji Redirect',
+            'regulation_number' => 'REDIR-01/2026',
+            'year' => 2026,
+            'jenjang' => RegulationScope::Paud->value,
+            'input_mode' => 'manual',
+            'status' => RegulationStatus::Draft,
+            'is_active' => false,
+            'grade_a_min' => 91,
+            'grade_b_min' => 81,
+            'grade_c_min' => 71,
+            'uploaded_by' => $admin->id,
+        ]);
+
+        // 1. Draft review shows activation footer actions
+        $this->actingAs($admin)
+            ->get(route('admin.regulations.review', $regulation))
+            ->assertStatus(200)
+            ->assertSee('Siap untuk disahkan?')
+            ->assertSee('Simpan Perubahan Draft')
+            ->assertSee('Sahkan &amp; Aktifkan Pedoman', false);
+
+        $structurePayload = [
+            'title' => 'Pedoman Uji Redirect',
+            'regulation_number' => 'REDIR-01/2026',
+            'year' => 2026,
+            'jenjang' => RegulationScope::Paud->value,
+            'grade_a_min' => 91,
+            'grade_b_min' => 81,
+            'grade_c_min' => 71,
+            'components' => [
+                [
+                    'code' => 'K-1',
+                    'name' => 'Komponen Tata Kelola',
+                    'weight' => 100,
+                    'criteria' => [
+                        [
+                            'code' => '1.1',
+                            'title' => 'Kriteria Tata Kelola Awal',
+                            'questions' => [
+                                ['question_text' => 'Apakah dokumen tata kelola tersedia?'],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        // 2. Saving draft redirects to index and renders success toast on regulations index
+        $saveDraftResponse = $this->actingAs($admin)
+            ->followingRedirects()
+            ->put(route('admin.regulations.save-structure', $regulation), [
+                ...$structurePayload,
+                'action' => 'save_draft',
+            ]);
+
+        $saveDraftResponse->assertStatus(200)
+            ->assertSee('Perubahan komponen, bobot SAW, kriteria, dan pertanyaan draft')
+            ->assertSee('Pedoman Uji Redirect');
+
+        $this->assertFalse($regulation->fresh()->is_active);
+
+        // 3. Activate regulation -> review footer updates for active status
+        $this->actingAs($admin)
+            ->put(route('admin.regulations.save-structure', $regulation), [
+                ...$structurePayload,
+                'action' => 'save_and_activate',
+            ])
+            ->assertRedirect(route('admin.regulations.index'));
+
+        $this->assertTrue($regulation->fresh()->is_active);
+
+        $this->actingAs($admin)
+            ->get(route('admin.regulations.review', $regulation))
+            ->assertStatus(200)
+            ->assertSee('Pedoman berstatus Disahkan &amp; Aktif', false)
+            ->assertSee('Simpan Perubahan Pedoman')
+            ->assertDontSee('Siap untuk disahkan?')
+            ->assertDontSee('Simpan Perubahan Draft')
+            ->assertDontSee('Sahkan &amp; Aktifkan Pedoman', false);
+
+        // 4. Saving edits on an already-active regulation redirects to index with success toast
+        $saveActiveEdits = $this->actingAs($admin)
+            ->put(route('admin.regulations.save-structure', $regulation), [
+                ...$structurePayload,
+                'title' => 'Pedoman Uji Redirect Revisi',
+                'action' => 'save_draft',
+            ]);
+
+        $saveActiveEdits->assertRedirect(route('admin.regulations.index'));
+
+        $this->followRedirects($saveActiveEdits)
+            ->assertStatus(200)
+            ->assertSee('Perubahan komponen, bobot SAW, kriteria, dan pertanyaan pada pedoman aktif');
+
+        $this->assertSame('Pedoman Uji Redirect Revisi', $regulation->fresh()->title);
+        $this->assertTrue($regulation->fresh()->is_active);
     }
 }

@@ -4,9 +4,10 @@
 @section('page_title', 'Drive Sekolah')
 
 @php
-    $opJenjang = $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opUnit = $operator->resolvedSchoolUnit();
+    $opJenjang = $opUnit?->jenjang ?? $operator->jenjang ?? \App\Enums\Jenjang::Sd;
     $opTheme = $opJenjang->themeColors();
-    $opSchoolName = $operator->school_name ?: ($opJenjang->label().' Putra Harapan');
+    $opSchoolName = $operator->effectiveSchoolName();
 @endphp
 
 @section('content')
@@ -50,7 +51,7 @@
 
             <button type="button"
                     @click="showFolderModal = !showFolderModal; showUploadModal = false"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border bg-white font-semibold text-xs sm:text-sm transition cursor-pointer hover:bg-[#FFF0F0]"
+                    class="op-hover-tile inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border bg-white font-semibold text-xs sm:text-sm transition cursor-pointer"
                     style="border-color: {{ $opTheme['soft_border'] }}; color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
@@ -77,11 +78,11 @@
             <input type="hidden" name="parent_id" value="{{ $currentFolder?->id }}">
             <div class="sm:col-span-5">
                 <input type="text" name="name" required placeholder="Nama Folder (contoh: Bukti Mengajar)"
-                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:bg-white focus:outline-none transition">
             </div>
             <div class="sm:col-span-5">
                 <input type="text" name="description" placeholder="Keterangan singkat (opsional)"
-                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:bg-white focus:outline-none transition">
             </div>
             <div class="sm:col-span-2">
                 <button type="submit" class="w-full py-2.5 px-4 rounded-xl text-white font-bold text-sm transition cursor-pointer" style="background-color: {{ $opTheme['primary'] }};">
@@ -132,12 +133,12 @@
                 <div class="sm:col-span-6">
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Judul File (Opsional)</label>
                     <input type="text" name="title" placeholder="Kosongkan untuk memakai nama file asli"
-                           class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                           class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none transition">
                 </div>
                 <div class="sm:col-span-6">
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan (Opsional)</label>
                     <input type="text" name="description" placeholder="Keterangan tambahan"
-                           class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                           class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none transition">
                 </div>
             </div>
 
@@ -178,7 +179,7 @@
                 <input type="hidden" name="folder" value="{{ $currentFolder->id }}">
             @endif
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari folder atau file..."
-                   class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                   class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs focus:outline-none transition">
             <button type="submit" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold cursor-pointer" style="background-color: {{ $opTheme['primary'] }};">
                 Cari
             </button>
@@ -270,7 +271,7 @@
         @else
             <div class="divide-y divide-slate-100">
                 @foreach ($files as $file)
-                    <div class="p-4 sm:px-5 hover:bg-[#FFF0F0]/35 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="op-hover-row p-4 sm:px-5 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="min-w-0 flex-1 space-y-1">
                             <div class="flex items-center gap-2">
                                 <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase border shrink-0"
@@ -298,7 +299,7 @@
                                         'name' => $file->title ? $file->title . ' (' . $file->file_name . ')' : $file->file_name,
                                         'extension' => strtolower($file->file_extension ?? pathinfo($file->file_name, PATHINFO_EXTENSION)),
                                     ]) }})"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-[#FFC1C1] text-slate-700 text-xs font-semibold transition cursor-pointer">
+                                    class="op-hover-border inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
                                 <span>Pratinjau</span>
                             </button>
                             <a href="{{ route('operator.drive.files.download', $file) }}"
@@ -314,7 +315,7 @@
                                   data-confirm-variant="danger">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="px-2.5 py-1.5 rounded-xl hover:bg-[#FFF0F0] text-xs font-bold transition cursor-pointer" style="color: {{ $opTheme['dark'] }};">
+                                <button type="submit" class="op-hover-row px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer" style="color: {{ $opTheme['dark'] }};">
                                     Hapus
                                 </button>
                             </form>

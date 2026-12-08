@@ -4,12 +4,13 @@
 @section('page_title', 'Simulasi Nilai')
 
 @php
-    $opJenjang = $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opUnit = $operator->resolvedSchoolUnit();
+    $opJenjang = $opUnit?->jenjang ?? $operator->jenjang ?? \App\Enums\Jenjang::Sd;
     $opTheme = $opJenjang->themeColors();
 @endphp
 
 @section('content')
-<div class="max-w-4xl mx-auto space-y-6">
+<div class="space-y-6">
 
     <x-operator.page-header
         title="Mulai Simulasi Nilai Akreditasi"
@@ -44,12 +45,12 @@
                 <div class="sm:col-span-6">
                     <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Simulasi (Opsional)</label>
                     <input type="text" name="title" placeholder="Contoh: Simulasi Persiapan Akreditasi {{ $opJenjang->label() }}"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none transition">
                 </div>
                 <div class="sm:col-span-3">
                     <label class="block text-xs font-bold text-slate-700 mb-1.5">Tahun Ajaran</label>
-                    <input type="text" name="academic_year" value="2025/2026"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FFC1C1]">
+                    <input type="text" name="academic_year" value="{{ $defaultAcademicYear ?? '2025/2026' }}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none transition">
                 </div>
                 <div class="sm:col-span-3">
                     <button type="submit"

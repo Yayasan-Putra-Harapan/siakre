@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Pemeriksaan Berkas: ' . ($prediction->operator?->school_name ?? $prediction->title))
+@section('title', 'Pemeriksaan Berkas: ' . ($prediction->operator?->effectiveSchoolName() ?? $prediction->title))
 @section('page_title', 'Pemeriksaan Berkas Prediksi')
 
 @section('content')
@@ -20,11 +20,18 @@
             <span>Kembali ke Monitoring Pengiriman</span>
         </a>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2.5">
             <span class="text-xs font-mono text-slate-400">ID Sesi Pengiriman:</span>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-[#051847] text-white">
                 #{{ $prediction->id }}
             </span>
+            <a href="{{ route('admin.monitoring.prediction.report', $prediction) }}"
+               class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#051847] hover:bg-[#1B4CB8] text-white text-xs font-bold shadow-2xs transition">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                </svg>
+                <span>Cetak / Download PDF</span>
+            </a>
         </div>
     </div>
 
@@ -47,7 +54,7 @@
 
                 <div>
                     <h1 class="font-extrabold tracking-tight text-2xl sm:text-3xl font-bold text-[#051847] leading-tight">
-                        {{ $prediction->operator?->school_name ?? $prediction->title }}
+                        {{ $prediction->operator?->effectiveSchoolName() ?? $prediction->title }}
                     </h1>
                     <p class="text-xs sm:text-sm text-slate-600 mt-1">
                         Sesi Prediksi: <strong class="text-slate-800">{{ $prediction->title }}</strong> &bull; 

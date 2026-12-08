@@ -52,10 +52,11 @@
 @endphp
 
 @section('content')
-    <div class="max-w-5xl mx-auto space-y-6"
+    <div class="space-y-6"
          x-data="{
              showRawText: false,
              showSawSimulator: false,
+             showSawFormula: false,
              gradeAMin: {{ (float) ($rules['grade_a_min'] ?? 91) }},
              gradeBMin: {{ (float) ($rules['grade_b_min'] ?? 81) }},
              gradeCMin: {{ (float) ($rules['grade_c_min'] ?? 71) }},
@@ -321,11 +322,49 @@
                               x-text="effectiveWeightModeLabel"></span>
                     </div>
                     <h2 class="text-base sm:text-lg font-bold text-slate-900 mt-1">Pembobotan Kriteria (C<sub>1</sub>&ndash;C<sub>N</sub>) &amp; Normalisasi SAW</h2>
-                    <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                        Skala penilaian: <strong>1 (Kurang) &ndash; 4 (Sangat Baik)</strong>. Normalisasi Benefit:
-                        <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800 font-mono text-[11px]">r_ij = X_ij / 4</code>, Nilai Preferensi:
-                        <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800 font-mono text-[11px]">V_i = &Sigma;(W_j &times; r_ij) &times; 100%</code>.
-                    </p>
+                    <div class="mt-1 flex flex-wrap items-center gap-2 relative">
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Skala penilaian: <strong>1 (Kurang) &ndash; 4 (Sangat Baik)</strong>.
+                        </p>
+                        <button type="button"
+                                @click="showSawFormula = !showSawFormula"
+                                :aria-expanded="showSawFormula.toString()"
+                                title="Lihat rumus Normalisasi Benefit &amp; Nilai Preferensi SAW"
+                                class="inline-flex items-center justify-center w-5 h-5 rounded-full border text-[11px] font-extrabold transition cursor-pointer"
+                                :class="showSawFormula
+                                    ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-2xs'
+                                    : 'bg-[#EEF4FF] text-[#1B4CB8] border-[#C9DCFE] hover:bg-[#C9DCFE]/70'">
+                            ?
+                        </button>
+                    </div>
+
+                    <!-- Collapsible Formula Help Box (Shown Only When ? Clicked) -->
+                    <div x-show="showSawFormula"
+                         x-transition
+                         @click.outside="showSawFormula = false"
+                         style="display: none;"
+                         class="mt-3 p-3.5 rounded-xl bg-[#F5F8FE] border border-[#C9DCFE] text-xs text-slate-700 space-y-2 max-w-2xl shadow-2xs">
+                        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#DCE5F6]">
+                            <span class="font-bold text-[#051847]">Rumus Perhitungan Metode SAW</span>
+                            <button type="button"
+                                    @click="showSawFormula = false"
+                                    class="text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer">
+                                Tutup &times;
+                            </button>
+                        </div>
+                        <div class="space-y-1.5">
+                            <p>
+                                <strong>1. Normalisasi Benefit:</strong>
+                                <code class="bg-white px-1.5 py-0.5 rounded border border-[#C9DCFE] text-[#051847] font-mono text-[11px]">r_ij = X_ij / 4</code>
+                                <span class="text-slate-500 block sm:inline sm:ml-1">(skor kriteria 1&ndash;4 dibagi nilai maksimal 4)</span>
+                            </p>
+                            <p>
+                                <strong>2. Nilai Preferensi:</strong>
+                                <code class="bg-white px-1.5 py-0.5 rounded border border-[#C9DCFE] text-[#051847] font-mono text-[11px]">V_i = &Sigma;(W_j &times; r_ij) &times; 100%</code>
+                                <span class="text-slate-500 block sm:inline sm:ml-1">(jumlah perkalian bobot kriteria W<sub>j</sub> dengan normalisasi r<sub>ij</sub>)</span>
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -703,29 +742,49 @@
 
             <!-- Final Action Footer -->
             <div class="modern-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/95 sticky bottom-4 z-20 shadow-lg shadow-[#051847]/10 border border-[#C9DCFE]">
-                <div class="text-xs text-slate-600">
-                    <p class="font-bold text-[#051847]">Siap untuk disahkan?</p>
-                    <p class="text-[11px] text-slate-500">Setelah disahkan, aturan otomatis menjadi pedoman aktif Operator &amp; dasar kalkulasi prediksi SAW.</p>
-                </div>
+                @if ($regulation->is_active)
+                    <div class="text-xs text-slate-600">
+                        <p class="font-bold text-[#051847]">Pedoman berstatus Disahkan &amp; Aktif</p>
+                        <p class="text-[11px] text-slate-500">Perubahan akan langsung memperbarui pedoman aktif Operator &amp; kalkulasi prediksi SAW.</p>
+                    </div>
 
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-                    <button type="submit"
-                            name="action"
-                            value="save_draft"
-                            class="px-4 py-2 rounded-xl border border-[#DCE5F6] bg-white hover:bg-[#EEF4FF] text-[#051847] font-semibold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
-                        Simpan Perubahan Draft
-                    </button>
-                    <button type="submit"
-                            name="action"
-                            value="save_and_activate"
-                            data-confirm="Sahkan dan aktifkan pedoman BAN-PDM ini sekarang? Aturan aktif sebelumnya pada jenjang ini otomatis masuk ke Riwayat Aturan."
-                            data-confirm-title="Sahkan &amp; Aktifkan Pedoman"
-                            data-confirm-button="Ya, Sahkan &amp; Aktifkan"
-                            data-confirm-variant="success"
-                            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs sm:text-sm shadow-sm shadow-[#2563EB]/25 transition cursor-pointer">
-                        Sahkan &amp; Aktifkan Pedoman
-                    </button>
-                </div>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                        <a href="{{ route('admin.regulations.index') }}"
+                           class="px-4 py-2 rounded-xl border border-[#DCE5F6] bg-white hover:bg-[#EEF4FF] text-[#051847] font-semibold text-xs sm:text-sm text-center transition shadow-2xs">
+                            Kembali
+                        </a>
+                        <button type="submit"
+                                name="action"
+                                value="save_draft"
+                                class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs sm:text-sm shadow-sm shadow-[#2563EB]/25 transition cursor-pointer">
+                            Simpan Perubahan Pedoman
+                        </button>
+                    </div>
+                @else
+                    <div class="text-xs text-slate-600">
+                        <p class="font-bold text-[#051847]">Siap untuk disahkan?</p>
+                        <p class="text-[11px] text-slate-500">Setelah disahkan, aturan otomatis menjadi pedoman aktif Operator &amp; dasar kalkulasi prediksi SAW.</p>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                        <button type="submit"
+                                name="action"
+                                value="save_draft"
+                                class="px-4 py-2 rounded-xl border border-[#DCE5F6] bg-white hover:bg-[#EEF4FF] text-[#051847] font-semibold text-xs sm:text-sm transition cursor-pointer shadow-2xs">
+                            Simpan Perubahan Draft
+                        </button>
+                        <button type="submit"
+                                name="action"
+                                value="save_and_activate"
+                                data-confirm="Sahkan dan aktifkan pedoman BAN-PDM ini sekarang? Aturan aktif sebelumnya pada jenjang ini otomatis masuk ke Riwayat Aturan."
+                                data-confirm-title="Sahkan &amp; Aktifkan Pedoman"
+                                data-confirm-button="Ya, Sahkan &amp; Aktifkan"
+                                data-confirm-variant="success"
+                                class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs sm:text-sm shadow-sm shadow-[#2563EB]/25 transition cursor-pointer">
+                            Sahkan &amp; Aktifkan Pedoman
+                        </button>
+                    </div>
+                @endif
             </div>
         </form>
     </div>

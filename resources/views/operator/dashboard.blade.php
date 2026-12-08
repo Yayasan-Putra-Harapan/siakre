@@ -4,10 +4,12 @@
 @section('page_title', 'Dashboard')
 
 @php
-    $opJenjang = $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opUnit = $operator->resolvedSchoolUnit();
+    $opJenjang = $opUnit?->jenjang ?? $operator->jenjang ?? \App\Enums\Jenjang::Sd;
+    $opUnitBadge = $opUnit?->displayCode() ?: $opJenjang->label();
     $opTheme = $opJenjang->themeColors();
     $opLogo = $opJenjang->logoPath();
-    $opSchoolName = $operator->school_name ?: ($opJenjang->label().' Putra Harapan');
+    $opSchoolName = $operator->effectiveSchoolName();
     $isSd = $opJenjang === \App\Enums\Jenjang::Sd;
 
     $hour = (int) date('H');
@@ -36,7 +38,7 @@
                     {{ $greeting }} &bull; {{ $opSchoolName }}
                 </p>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                    Portal Akreditasi {{ $opJenjang->label() }}
+                    Portal Akreditasi {{ $opUnitBadge }}
                 </h1>
                 <p class="text-xs sm:text-sm text-slate-500">
                     Simpan dokumen sekolah dan hitung perkiraan nilai akreditasi dengan mudah.
@@ -53,7 +55,7 @@
             </a>
 
             <a href="{{ route('operator.drive.index') }}"
-               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border bg-white font-semibold text-xs sm:text-sm transition hover:bg-[#FFF0F0]"
+               class="op-hover-tile inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border bg-white font-semibold text-xs sm:text-sm transition"
                style="border-color: {{ $opTheme['soft_border'] }}; color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
                 <span>Buka Drive Sekolah</span>
             </a>
@@ -72,7 +74,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <!-- Step 1 -->
             <a href="{{ route('operator.drive.index') }}"
-               class="p-4 rounded-2xl border border-slate-200 hover:border-[#FFC1C1] bg-white hover:bg-[#FFF0F0]/40 transition group flex flex-col justify-between space-y-3">
+               class="op-hover-tile p-4 rounded-2xl border border-slate-200 bg-white transition group flex flex-col justify-between space-y-3">
                 <div class="space-y-2">
                     <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white"
                          style="background-color: {{ $opTheme['primary'] }};">
@@ -90,7 +92,7 @@
 
             <!-- Step 2 -->
             <a href="{{ route('operator.predictions.index') }}"
-               class="p-4 rounded-2xl border border-slate-200 hover:border-[#FFC1C1] bg-white hover:bg-[#FFF0F0]/40 transition group flex flex-col justify-between space-y-3">
+               class="op-hover-tile p-4 rounded-2xl border border-slate-200 bg-white transition group flex flex-col justify-between space-y-3">
                 <div class="space-y-2">
                     <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white"
                          style="background-color: {{ $opTheme['mid'] }};">
@@ -123,7 +125,7 @@
 
             <!-- Step 4 -->
             <a href="{{ route('operator.predictions.history') }}"
-               class="p-4 rounded-2xl border border-slate-200 hover:border-[#FFC1C1] bg-white hover:bg-[#FFF0F0]/40 transition group flex flex-col justify-between space-y-3">
+               class="op-hover-tile p-4 rounded-2xl border border-slate-200 bg-white transition group flex flex-col justify-between space-y-3">
                 <div class="space-y-2">
                     <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white"
                          style="background-color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
@@ -189,9 +191,9 @@
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <!-- Left Column (lg:col-span-5): Gradient Featured Score Card + 3 Compact Counters -->
         <div class="lg:col-span-5 space-y-4">
-            <!-- Thunderbird Featured Gradient Card -->
+            <!-- Featured Gradient Result Card -->
             <div class="rounded-2xl p-6 sm:p-7 shadow-md flex flex-col justify-between min-h-[200px] text-white"
-                 style="{{ $isSd ? 'background: linear-gradient(135deg, #FF5959 0%, #FF2626 48%, #DB0000 100%);' : 'background: linear-gradient(135deg, '.$opTheme['primary'].' 0%, '.$opTheme['dark'].' 100%);' }}">
+                 style="background: {{ $opTheme['hero_gradient'] ?? 'linear-gradient(135deg, '.$opTheme['primary'].' 0%, '.$opTheme['dark'].' 100%)' }};">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold uppercase tracking-wider text-white/90">Skor Simulasi Terakhir</span>
                     @if ($latestCalculated)

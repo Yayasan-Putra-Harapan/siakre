@@ -142,8 +142,7 @@ class DocumentMonitoringController extends Controller
         ];
 
         $operators = User::operators()
-            ->orderBy('jenjang')
-            ->orderBy('school_name')
+            ->orderedByJenjang()
             ->get();
 
         return view('admin.monitoring.index', [
@@ -163,6 +162,31 @@ class DocumentMonitoringController extends Controller
      * Categorized by basic BAN-PDM components, displaying attached documents & self-assessment answers.
      */
     public function showPrediction(Request $request, AccreditationPrediction $prediction): View
+    {
+        $data = $this->preparePredictionReviewData($prediction);
+        $data['highlightDocumentId'] = $request->integer('highlight_document') ?: $request->integer('highlight');
+
+        return view('admin.monitoring.prediction-show', $data);
+    }
+
+    /**
+     * Render printable A4 PDF report for Admin containing school self-assessment answers, scores, document status, and notes.
+     */
+    public function reportPrediction(Request $request, AccreditationPrediction $prediction): View
+    {
+        $data = $this->preparePredictionReviewData($prediction);
+        $data['autoPrint'] = $request->boolean('autoprint');
+        $data['printedBy'] = $request->user()?->name ?? 'Administrator Yayasan';
+
+        return view('admin.monitoring.prediction-report', $data);
+    }
+
+    /**
+     * Load shared prediction review payload for detail inspection and PDF report rendering.
+     *
+     * @return array<string, mixed>
+     */
+    private function preparePredictionReviewData(AccreditationPrediction $prediction): array
     {
         abort_unless(
             $prediction->submitted_to_admin_at !== null
@@ -216,7 +240,6 @@ class DocumentMonitoringController extends Controller
 
         $documentsByComponentId = $prediction->documents->groupBy('regulation_component_id');
         $documentsByComponentName = $prediction->documents->groupBy('standard_component');
-
         $answersByComponentId = $prediction->answers->groupBy('regulation_component_id');
 
         $statusCounts = [
@@ -226,7 +249,7 @@ class DocumentMonitoringController extends Controller
             'revisi' => $prediction->documents->where('status', DocumentStatus::Revisi)->count(),
         ];
 
-        return view('admin.monitoring.prediction-show', [
+        return [
             'prediction' => $prediction,
             'regulation' => $regulation,
             'components' => $components,
@@ -235,39 +258,24 @@ class DocumentMonitoringController extends Controller
             'answersByComponentId' => $answersByComponentId,
             'statusCounts' => $statusCounts,
             'statusOptions' => DocumentStatus::cases(),
-            'highlightDocumentId' => $request->integer('highlight_document') ?: $request->integer('highlight'),
-        ]);
+        ];
     }
 
     /**
-     * Show detailed view and preview of a prediction document.
+     * Redirect legacy single-document monitoring URLs directly to the unified prediction review page.
      */
-    public function show(AccreditationDocument $document): View
+    public function show(AccreditationDocument $document): RedirectResponse
     {
         abort_unless($document->is_for_prediction, 404);
 
-        $document->load(['operator', 'schoolUnit', 'regulation', 'reviewer', 'prediction', 'component', 'criterion']);
-
-        $criterionAnswers = collect();
-        if ($document->prediction_id && $document->regulation_criterion_id) {
-            $criterionAnswers = AccreditationPredictionAnswer::with(['criterion', 'question'])
-                ->where('prediction_id', $document->prediction_id)
-                ->where('regulation_criterion_id', $document->regulation_criterion_id)
-                ->get();
-        } elseif ($document->prediction_id && $document->regulation_component_id) {
-            $criterionAnswers = AccreditationPredictionAnswer::with(['criterion', 'question'])
-                ->where('prediction_id', $document->prediction_id)
-                ->where('regulation_component_id', $document->regulation_component_id)
-                ->orderBy('regulation_criterion_id')
-                ->orderBy('regulation_question_id')
-                ->get();
+        if ($document->prediction_id) {
+            return redirect()->route('admin.monitoring.prediction.show', [
+                'prediction' => $document->prediction_id,
+                'highlight_document' => $document->id,
+            ]);
         }
 
-        return view('admin.monitoring.show', [
-            'document' => $document,
-            'statusOptions' => DocumentStatus::cases(),
-            'criterionAnswers' => $criterionAnswers,
-        ]);
+        return redirect()->route('admin.monitoring.index');
     }
 
     /**
@@ -317,8 +325,11 @@ class DocumentMonitoringController extends Controller
             ));
         }
 
-        return redirect()
-            ->route('admin.monitoring.show', $document)
+        $redirectTarget = $document->prediction_id
+            ? route('admin.monitoring.prediction.show', $document->prediction_id)
+            : route('admin.monitoring.index');
+
+        return redirect($redirectTarget)
             ->with('success', 'Status pemantauan dokumen "'.$document->document_title.'" berhasil diperbarui dan notifikasi dikirim ke operator.');
     }
 

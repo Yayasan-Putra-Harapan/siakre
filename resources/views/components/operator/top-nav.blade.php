@@ -1,5 +1,7 @@
 @php
     $authUser = auth()->user();
+    $opUnit = $opUser?->resolvedSchoolUnit();
+    $opUnitBadge = $opUnit?->displayCode() ?: $opJenjang->label();
     $opName = $opUser?->name ?? 'Operator Sekolah';
     $opEmail = $opUser?->email ?? '';
     $initial = strtoupper(substr($opName, 0, 1));
@@ -7,7 +9,7 @@
 
 <header x-data="{ mobileMenu: false, userDropdown: false }"
         class="fixed top-0 inset-x-0 z-50 w-full operator-glass-nav select-none">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <div class="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
 
         <!-- Left Brand & Unit Logotype -->
         <div class="flex items-center gap-3">
@@ -22,7 +24,7 @@
                         <span class="text-base font-extrabold tracking-tight text-slate-900 leading-none">SIAKRE</span>
                         <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold text-white uppercase leading-none"
                               style="background-color: {{ $opTheme['primary'] }};">
-                            {{ $opJenjang->label() }}
+                            {{ $opUnitBadge }}
                         </span>
                     </div>
                     <p class="text-[11px] font-medium text-slate-500 leading-none mt-1 truncate max-w-[150px] sm:max-w-[220px]">
@@ -55,7 +57,7 @@
                      fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                 </svg>
-                <span>Drive Sekolah</span>
+                <span>{{ $opJenjang->driveLabel() }}</span>
             </a>
 
             <!-- Simulasi Nilai -->
@@ -67,7 +69,7 @@
                      fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                 </svg>
-                <span>Simulasi Nilai</span>
+                <span>{{ $opJenjang->simulationLabel() }}</span>
             </a>
 
             <!-- Riwayat & Hasil -->
@@ -79,7 +81,7 @@
                      fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <span>Riwayat &amp; Hasil</span>
+                <span>{{ $opJenjang->historyLabel() }}</span>
             </a>
         </nav>
 
@@ -92,7 +94,7 @@
             <div class="relative" @click.outside="userDropdown = false">
                 <button type="button"
                         @click="userDropdown = !userDropdown"
-                        class="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-slate-200 bg-white hover:border-[#FFC1C1] transition cursor-pointer shadow-2xs">
+                        class="op-hover-border flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-slate-200 bg-white transition cursor-pointer shadow-2xs">
                     <div class="w-7 h-7 rounded-lg font-bold flex items-center justify-center text-xs text-white"
                          style="background-color: {{ $opTheme['primary'] }};">
                         {{ $initial }}
@@ -138,7 +140,7 @@
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit"
-                                    class="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold cursor-pointer transition hover:bg-[#FFF0F0]"
+                                    class="op-hover-row w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold cursor-pointer transition"
                                     style="color: {{ $opTheme['dark'] }};">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -186,21 +188,21 @@
            @click="mobileMenu = false"
            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold {{ request()->routeIs('operator.drive.*') ? 'text-white' : 'text-slate-700 hover:bg-slate-50' }}"
            @if(request()->routeIs('operator.drive.*')) style="background-color: {{ $opTheme['primary'] }};" @endif>
-            <span>Drive Sekolah</span>
+            <span>{{ $opJenjang->driveLabel() }}</span>
         </a>
 
         <a href="{{ route('operator.predictions.index') }}"
            @click="mobileMenu = false"
            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold {{ request()->routeIs('operator.predictions.index', 'operator.predictions.documents', 'operator.predictions.questions') ? 'text-white' : 'text-slate-700 hover:bg-slate-50' }}"
            @if(request()->routeIs('operator.predictions.index', 'operator.predictions.documents', 'operator.predictions.questions')) style="background-color: {{ $opTheme['primary'] }};" @endif>
-            <span>Simulasi Nilai</span>
+            <span>{{ $opJenjang->simulationLabel() }}</span>
         </a>
 
         <a href="{{ route('operator.predictions.history') }}"
            @click="mobileMenu = false"
            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold {{ request()->routeIs('operator.predictions.history', 'operator.predictions.show') ? 'text-white' : 'text-slate-700 hover:bg-slate-50' }}"
            @if(request()->routeIs('operator.predictions.history', 'operator.predictions.show')) style="background-color: {{ $opTheme['primary'] }};" @endif>
-            <span>Riwayat &amp; Hasil</span>
+            <span>{{ $opJenjang->historyLabel() }}</span>
         </a>
     </div>
 </header>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\MasterDataClientService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -11,22 +12,36 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
+    public function __construct(
+        private readonly MasterDataClientService $mdmClient
+    ) {}
+
     /**
      * Show the Administrator Yayasan profile and security settings page.
      */
     public function edit(Request $request): View
     {
+        $admin = $request->user();
+
         return view('admin.profile.edit', [
-            'admin' => $request->user(),
+            'admin' => $admin,
+            'isMasterManaged' => $admin->isMasterManaged() || $this->mdmClient->isEnabled(),
+            'mdmProfileUrl' => $this->mdmClient->ssoProfileUrl(),
+            'mdmBaseUrl' => $this->mdmClient->baseUrl(),
         ]);
     }
 
     /**
-     * Update the authenticated Administrator's basic profile details.
+     * Update the authenticated Administrator's basic profile details (local accounts only).
      */
     public function update(Request $request): RedirectResponse
     {
         $admin = $request->user();
+        if ($admin->isMasterManaged()) {
+            return redirect()
+                ->route('admin.profile.edit')
+                ->with('info', 'Identitas akun dikelola terpusat oleh Master Data Yayasan. Silakan ubah profil Anda di Portal Master Data.');
+        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -52,10 +67,17 @@ class ProfileController extends Controller
     }
 
     /**
-     * Update the authenticated Administrator's account password.
+     * Update the authenticated Administrator's account password (local accounts only).
      */
     public function updatePassword(Request $request): RedirectResponse
     {
+        $admin = $request->user();
+        if ($admin->isMasterManaged()) {
+            return redirect()
+                ->route('admin.profile.edit')
+                ->with('info', 'Kata sandi akun Master Data diubah melalui Portal Master Data / SSO Yayasan.');
+        }
+
         $validated = $request->validate([
             'current_password' => ['required', 'string', 'current_password'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -67,7 +89,7 @@ class ProfileController extends Controller
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);
 
-        $request->user()->update([
+        $admin->update([
             'password' => Hash::make($validated['password']),
         ]);
 

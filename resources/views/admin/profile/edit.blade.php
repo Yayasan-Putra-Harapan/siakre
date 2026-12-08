@@ -8,7 +8,7 @@
 @endphp
 
 @section('content')
-<div class="max-w-5xl mx-auto space-y-6">
+<div class="space-y-6">
     <x-admin.page-header
         title="Profil Saya"
         subtitle="Kelola informasi akun Administrator Yayasan Putra Harapan serta pembaruan kata sandi keamanan portal."
@@ -60,8 +60,61 @@
         </form>
     </section>
 
-    <!-- Form Grid: Profil Dasar & Ubah Kata Sandi -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Form Grid: MDM Managed Read-Only vs Local Fallback Edit -->
+    @if ($isMasterManaged ?? false)
+        <section class="modern-card p-6 sm:p-8 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#EDF2FC]">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-[#EEF4FF] border border-[#C9DCFE] text-[#2563EB] flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-[#051847] tracking-tight">Akun Terkelola Master Data Yayasan</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Identitas pengguna, alamat email, dan kata sandi dikelola terpusat oleh sistem Master Data Yayasan Putra Harapan.</p>
+                    </div>
+                </div>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE] shrink-0">
+                    Read-Only &bull; Sinkron MDM
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="p-4 rounded-xl bg-[#F5F8FE] border border-[#DCE5F6]">
+                    <span class="text-[11px] font-semibold text-slate-500 block">Nama Lengkap</span>
+                    <p class="text-sm font-bold text-[#051847] mt-1">{{ $admin->name }}</p>
+                </div>
+                <div class="p-4 rounded-xl bg-[#F5F8FE] border border-[#DCE5F6]">
+                    <span class="text-[11px] font-semibold text-slate-500 block">Username</span>
+                    <p class="text-sm font-bold text-[#051847] mt-1 font-mono">{{ $admin->username ? '@' . $admin->username : '-' }}</p>
+                </div>
+                <div class="p-4 rounded-xl bg-[#F5F8FE] border border-[#DCE5F6]">
+                    <span class="text-[11px] font-semibold text-slate-500 block">Email Login</span>
+                    <p class="text-sm font-bold text-[#051847] mt-1 truncate">{{ $admin->email }}</p>
+                </div>
+                <div class="p-4 rounded-xl bg-[#F5F8FE] border border-[#DCE5F6]">
+                    <span class="text-[11px] font-semibold text-slate-500 block">Peran Pusat (MDM)</span>
+                    <p class="text-sm font-bold text-[#1B4CB8] mt-1 uppercase">{{ $admin->master_role ?? 'superadmin' }}</p>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-[#EDF2FC] flex flex-wrap items-center justify-between gap-3">
+                <p class="text-xs text-slate-500">
+                    Perlu mengubah nama, email, atau kata sandi? Kelola langsung di Portal Master Data Yayasan.
+                </p>
+                <a href="{{ $mdmBaseUrl ?? 'https://mdm.putraharapan.my.id' }}"
+                   target="_blank"
+                   rel="noopener"
+                   class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs shadow-sm transition">
+                    <span>Buka Portal Master Data</span>
+                    <span>&rarr;</span>
+                </a>
+            </div>
+        </section>
+    @else
+        <!-- Form Grid: Profil Dasar & Ubah Kata Sandi -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <!-- Left Card: Update Profile Information -->
         <div class="lg:col-span-7 modern-card p-6 sm:p-8">
             <div class="flex items-start gap-3 pb-4 border-b border-[#EDF2FC] mb-6">
@@ -248,5 +301,6 @@
             </form>
         </div>
     </section>
+    @endif
 </div>
 @endsection

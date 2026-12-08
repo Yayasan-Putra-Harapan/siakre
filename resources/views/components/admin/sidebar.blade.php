@@ -78,6 +78,21 @@
             </div>
         </a>
 
+        <!-- Drive Sekolah (Read-Only) -->
+        <a href="{{ route('admin.drives.index') }}"
+           title="Drive Sekolah Per Lembaga"
+           class="group flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors {{ request()->routeIs('admin.drives.*') ? 'bg-slate-800 text-white font-semibold shadow-xs border-l-2 border-blue-500' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
+            <svg class="w-4 h-4 shrink-0 {{ request()->routeIs('admin.drives.*') ? 'text-blue-400' : 'text-slate-400 group-hover:text-white' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+            </svg>
+            <div class="flex-1 flex items-center justify-between min-w-0 gap-2" x-show="!sidebarCollapsed">
+                <span class="truncate">Drive Sekolah</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-400/20 text-blue-300 border border-blue-400/30 shrink-0">
+                    Pantau
+                </span>
+            </div>
+        </a>
+
         <!-- Peraturan Penilaian -->
         <a href="{{ route('admin.regulations.index') }}"
            title="Peraturan Penilaian"

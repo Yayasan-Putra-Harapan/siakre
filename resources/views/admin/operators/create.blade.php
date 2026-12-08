@@ -4,10 +4,12 @@
 @section('page_title', 'Tambah Operator')
 
 @section('content')
-    <div class="max-w-3xl mx-auto">
+    <div class="w-full">
         <x-admin.page-header
-            title="Buat Akun Operator Baru"
-            subtitle="Daftarkan akun operator untuk mengelola arsip dan prediksi akreditasi satuan pendidikan."
+            :title="($mdmEnabled ?? false) ? 'Tugaskan Operator dari Master Data' : 'Buat Akun Operator Baru'"
+            :subtitle="($mdmEnabled ?? false)
+                ? 'Pilih pegawai/guru aktif dari Master Data Yayasan Putra Harapan untuk diberi kewenangan Operator SISPENA pada salah satu dari 6 satuan pendidikan.'
+                : 'Daftarkan akun operator untuk mengelola arsip dan prediksi akreditasi satuan pendidikan.'"
             :backUrl="route('admin.operators.index')"
             backLabel="Kembali ke Daftar Operator" />
 

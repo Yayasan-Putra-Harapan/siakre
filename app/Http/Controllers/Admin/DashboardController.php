@@ -7,16 +7,28 @@ use App\Enums\Jenjang;
 use App\Http\Controllers\Controller;
 use App\Models\AccreditationDocument;
 use App\Models\AssessmentRegulation;
+use App\Models\SchoolUnit;
 use App\Models\User;
+use App\Services\MasterDataSyncService;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private readonly MasterDataSyncService $syncService
+    ) {}
+
     /**
      * Display the main Admin dashboard with interactive jenjang telemetry.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        $mdmToken = (string) $request->session()->get('mdm_token', '');
+        $syncedUnits = $mdmToken !== ''
+            ? $this->syncService->syncUnitsFromMdm($mdmToken, withCounts: true)->keyBy(static fn (SchoolUnit $u): string => $u->jenjang->value)
+            : SchoolUnit::all()->keyBy(static fn (SchoolUnit $u): string => $u->jenjang->value);
+
         $operatorsQuery = User::operators();
         $totalOperators = (clone $operatorsQuery)->count();
         $activeOperators = (clone $operatorsQuery)->where('is_active', true)->count();
@@ -60,10 +72,12 @@ class DashboardController extends Controller
                 $gradeColor = $prediction['badge'];
             }
 
+            $unitRecord = $syncedUnits->get($jenjang->value);
+
             $jenjangSummaries[$jenjang->value] = [
                 'key' => $jenjang->value,
-                'label' => $jenjang->label(),
-                'full_name' => $jenjang->fullName(),
+                'label' => $unitRecord?->displayCode() ?: $jenjang->label(),
+                'full_name' => $unitRecord?->displayName() ?: $jenjang->displayUnitName(),
                 'scope_label' => $jenjang->regulationScope()->label(),
                 'scope_badge' => $jenjang->regulationScope()->badgeClasses(),
                 'enum' => $jenjang,

@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'mdm' => [
+        'enabled' => filter_var(env('MDM_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'base_url' => rtrim((string) env('MDM_BASE_URL', 'https://mdm.putraharapan.my.id'), '/'),
+        'timeout' => (int) env('MDM_TIMEOUT', 8),
+        'sso_login_url' => env('MDM_SSO_LOGIN_URL'),
+        'sso_profile_url' => env('MDM_SSO_PROFILE_URL'),
+        'integration_token' => env('SIAKRE_INTEGRATION_TOKEN'),
+        'auto_assign_mdm_operators' => filter_var(env('MDM_AUTO_ASSIGN_OPERATORS', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];

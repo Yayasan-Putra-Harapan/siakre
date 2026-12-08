@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Operator;
 
 use App\Enums\DocumentStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Operator\Concerns\ResolvesOperatorViews;
 use App\Jobs\SyncPredictionSubmissionToAdminJob;
 use App\Models\AccreditationDocument;
 use App\Models\AccreditationPrediction;
@@ -13,6 +14,7 @@ use App\Models\AssessmentRegulation;
 use App\Models\RegulationComponent;
 use App\Models\User;
 use App\Services\FilePreviewService;
+use App\Services\MasterDataSyncService;
 use App\Services\NotificationSyncService;
 use App\Services\SawCalculationService;
 use Illuminate\Http\JsonResponse;
@@ -26,8 +28,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PredictionWizardController extends Controller
 {
+    use ResolvesOperatorViews;
+
     public function __construct(
-        private readonly SawCalculationService $sawService
+        private readonly SawCalculationService $sawService,
+        private readonly MasterDataSyncService $syncService
     ) {}
 
     /**
@@ -52,11 +57,12 @@ class PredictionWizardController extends Controller
             ->latest('updated_at')
             ->get();
 
-        return view('operator.predictions.index', [
+        return view($this->resolveOperatorView($operator, 'predictions.index'), [
             'operator' => $operator,
             'activeRegulation' => $activeRegulation,
             'draftPredictions' => $predictions->where('status', 'draft')->values(),
             'completedPredictions' => $predictions->where('status', 'calculated')->values(),
+            'defaultAcademicYear' => $this->syncService->resolveActiveAcademicYear($request->session()->get('mdm_token')),
         ]);
     }
 
@@ -84,7 +90,8 @@ class PredictionWizardController extends Controller
         ]);
 
         $seq = AccreditationPrediction::forSchoolUnit($unitId, $operator->id)->count() + 1;
-        $defaultTitle = 'Simulasi Prediksi '.$jenjang->label().' #'.$seq;
+        $defaultTitle = 'Simulasi Prediksi '.($unit?->displayCode() ?: $jenjang->label()).' #'.$seq;
+        $defaultYear = $this->syncService->resolveActiveAcademicYear($request->session()->get('mdm_token'));
 
         $prediction = AccreditationPrediction::create([
             'user_id' => $operator->id,
@@ -94,7 +101,7 @@ class PredictionWizardController extends Controller
             'regulation_number_snapshot' => $activeRegulation->regulation_number,
             'regulation_year_snapshot' => $activeRegulation->year,
             'jenjang' => $jenjang->value,
-            'academic_year' => trim((string) ($validated['academic_year'] ?? '')) ?: '2025/2026',
+            'academic_year' => trim((string) ($validated['academic_year'] ?? '')) ?: $defaultYear,
             'title' => trim((string) ($validated['title'] ?? '')) ?: $defaultTitle,
             'current_step' => 'documents',
             'current_component_order' => 1,
@@ -153,7 +160,7 @@ class PredictionWizardController extends Controller
         $answeredQuestionIds = $prediction->answers()->pluck('regulation_question_id')->all();
         $archiveFiles = ArchiveFile::forSchoolUnit($unitId, $operator->id)->with('folder')->latest()->get();
 
-        return view('operator.predictions.documents', [
+        return view($this->resolveOperatorView($operator, 'predictions.documents'), [
             'operator' => $operator,
             'prediction' => $prediction,
             'regulation' => $regulation,
@@ -331,19 +338,20 @@ class PredictionWizardController extends Controller
 
         if ($afterAction === 'stay') {
             return redirect()
-                ->route('operator.predictions.documents', ['prediction' => $prediction, 'component' => $componentOrder])
-                ->with('success', 'Berkas berhasil ditambahkan pada Komponen '.$componentOrder.' (total '.$componentDocsCount.' berkas terpasang).');
+                ->route('operator.predictions.history')
+                ->with('success', 'Berkas berhasil disimpan pada Komponen '.$componentOrder.' (total '.$componentDocsCount.' berkas terpasang).');
         }
 
         // Direct recalculation when operator is repairing documents inside History (Riwayat)
         if ($wasCalculated && $afterAction === 'recalculate') {
             $incomplete = $this->resolveFirstIncompleteStep($prediction, $regulation);
             if ($incomplete === null) {
+                $repairedTarget = $this->clearRevisionNotesForComponent($prediction, $activeComponent, $componentOrder);
                 $this->finalizeAndCalculate($prediction, $regulation, true);
 
                 return redirect()
                     ->route('operator.predictions.show', $prediction)
-                    ->with('success', 'Perbaikan dokumen Komponen '.$componentOrder.' berhasil disimpan! Riwayat perhitungan SAW diperbarui ke data terbaru dan dikirim ulang ke Admin.');
+                    ->with('success', "Perbaikan dokumen pada {$repairedTarget} telah disimpan, catatan revisi lama dibersihkan, dan skor SAW diperbarui untuk ditinjau ulang Admin.");
             }
         }
 
@@ -435,7 +443,7 @@ class PredictionWizardController extends Controller
         $documentsByComponent = $allDocs->groupBy('regulation_component_id');
         $answersByQuestion = $prediction->answers()->pluck('rating', 'regulation_question_id')->all();
 
-        return view('operator.predictions.questions', [
+        return view($this->resolveOperatorView($operator, 'predictions.questions'), [
             'operator' => $operator,
             'prediction' => $prediction,
             'regulation' => $regulation,
@@ -554,10 +562,14 @@ class PredictionWizardController extends Controller
                 ->with('error', 'Harap lengkapi seluruh dokumen dan pertanyaan Komponen '.$incomplete['order'].' sebelum menghitung SAW.');
         }
 
+        if ($wasCalculated) {
+            $repairedTarget = $this->clearRevisionNotesForComponent($prediction, $activeComponent, $componentOrder);
+        }
+
         $this->finalizeAndCalculate($prediction, $regulation, $wasCalculated);
 
         $msg = $wasCalculated
-            ? 'Riwayat prediksi berhasil diperbarui dengan hasil kalkulasi SAW terbaru! Perubahan berkas & skor juga disinkronkan secara asinkron ke Admin.'
+            ? "Perbaikan pada {$repairedTarget} berhasil disimpan & dihitung ulang! Catatan revisi sebelumnya telah dibersihkan dan dikirim ulang ke Admin."
             : 'Perhitungan SAW selesai & masuk ke Riwayat Prediksi! Dokumen beserta jawaban Anda juga dikirim secara asinkron ke Admin untuk verifikasi paralel.';
 
         return redirect()
@@ -592,7 +604,7 @@ class PredictionWizardController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('operator.predictions.history', [
+        return view($this->resolveOperatorView($operator, 'predictions.history'), [
             'operator' => $operator,
             'predictions' => $predictions,
             'view' => $view,
@@ -645,11 +657,37 @@ class PredictionWizardController extends Controller
         $regulation = $prediction->regulation;
         $documentsByComponent = $prediction->documents->groupBy('regulation_component_id');
 
-        return view('operator.predictions.show', [
+        return view($this->resolveOperatorView($operator, 'predictions.show'), [
             'operator' => $operator,
             'prediction' => $prediction,
             'regulation' => $regulation,
             'documentsByComponent' => $documentsByComponent,
+        ]);
+    }
+
+    /**
+     * Render printable A4 PDF report for a school unit's simulation result, breakdown, document status, and advice.
+     */
+    public function report(Request $request, AccreditationPrediction $prediction): View
+    {
+        $operator = $request->user();
+        $this->ensurePredictionOwner($prediction, $operator);
+
+        $prediction->load([
+            'regulation.components.criteria.questions',
+            'documents.component',
+            'documents.operator',
+            'answers',
+            'operator',
+            'schoolUnit',
+        ]);
+
+        return view($this->resolveOperatorView($operator, 'predictions.report'), [
+            'operator' => $operator,
+            'prediction' => $prediction,
+            'regulation' => $prediction->regulation,
+            'documentsByComponent' => $prediction->documents->groupBy('regulation_component_id'),
+            'autoPrint' => $request->boolean('autoprint'),
         ]);
     }
 
@@ -733,6 +771,43 @@ class PredictionWizardController extends Controller
 
         // Async dispatch: Operator gets SAW result immediately without waiting on Admin verification
         SyncPredictionSubmissionToAdminJob::dispatchAfterResponse($prediction->id, $isResubmission);
+    }
+
+    /**
+     * Reset revision status and old Admin notes on repaired component documents so operator UI stays unambiguous.
+     */
+    private function clearRevisionNotesForComponent(
+        AccreditationPrediction $prediction,
+        RegulationComponent $component,
+        int $componentOrder
+    ): string {
+        $revisionDocs = $prediction->documents()
+            ->where('regulation_component_id', $component->id)
+            ->where('status', DocumentStatus::Revisi)
+            ->get();
+
+        $codeLabel = $component->code ?: ('Komponen '.$componentOrder);
+
+        if ($revisionDocs->isEmpty()) {
+            return $codeLabel;
+        }
+
+        $docLabels = $revisionDocs
+            ->map(static fn (AccreditationDocument $doc): string => 'ID #'.$doc->id)
+            ->implode(', ');
+
+        $prediction->documents()
+            ->whereIn('id', $revisionDocs->pluck('id')->all())
+            ->update([
+                'status' => DocumentStatus::Menunggu->value,
+                'admin_notes' => null,
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+            ]);
+
+        $prediction->syncAdminVerificationStatus();
+
+        return "{$codeLabel} ({$docLabels})";
     }
 
     private function resolvePredictionRegulation(AccreditationPrediction $prediction): ?AssessmentRegulation

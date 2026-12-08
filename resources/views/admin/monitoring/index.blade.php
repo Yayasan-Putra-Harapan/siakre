@@ -154,7 +154,7 @@
                         <option value="">Semua Operator Sekolah</option>
                         @foreach ($operators as $op)
                             <option value="{{ $op->id }}" @selected(request('operator_id') == $op->id)>
-                                [{{ $op->jenjang?->label() }}] {{ $op->school_name }} &ndash; {{ $op->name }}
+                                [{{ $op->jenjang?->label() }}] {{ $op->effectiveSchoolName() }} &ndash; {{ $op->name }}
                             </option>
                         @endforeach
                     </select>
@@ -187,7 +187,7 @@
                     <div>
                         <p class="font-bold text-[#051847]">Menampilkan Berkas dari Notifikasi Sistem</p>
                         <p class="text-slate-600 mt-0.5">
-                            Simulasi: <strong>{{ $activePrediction->title }}</strong> &bull; Satuan: <strong>{{ $activePrediction->operator?->school_name ?? '-' }}</strong> ({{ $documents->total() }} Berkas Terkait Notifikasi)
+                            Simulasi: <strong>{{ $activePrediction->title }}</strong> &bull; Satuan: <strong>{{ $activePrediction->operator?->effectiveSchoolName() ?? '-' }}</strong> ({{ $documents->total() }} Berkas Terkait Notifikasi)
                         </p>
                     </div>
                 </div>
@@ -296,7 +296,7 @@
                                                 </span>
                                                 <div class="min-w-0">
                                                     <p class="font-bold text-slate-900 truncate">
-                                                        {{ $pred->operator?->school_name ?? '-' }}
+                                                        {{ $pred->operator?->effectiveSchoolName() ?? '-' }}
                                                     </p>
                                                     <p class="text-[11px] text-slate-500 truncate">
                                                         {{ $pred->operator?->name ?? '-' }}
@@ -390,7 +390,7 @@
                                             {{ $pred->jenjang?->label() ?? 'Satuan' }}
                                         </span>
                                         <span class="text-xs font-bold text-slate-900">
-                                            {{ $pred->operator?->school_name ?? '-' }}
+                                            {{ $pred->operator?->effectiveSchoolName() ?? '-' }}
                                         </span>
                                     </div>
                                     <span class="font-mono text-xs font-bold text-slate-400">#{{ $pred->id }}</span>
@@ -457,7 +457,7 @@
                                                     {{ $doc->jenjang->label() }}
                                                 </span>
                                                 <div class="min-w-0">
-                                                    <p class="font-semibold text-slate-900 truncate">{{ $doc->operator->school_name ?? '-' }}</p>
+                                                    <p class="font-semibold text-slate-900 truncate">{{ $doc->operator?->effectiveSchoolName() ?? '-' }}</p>
                                                     <p class="text-[11px] text-slate-500 truncate">{{ $doc->operator->name ?? '-' }}</p>
                                                 </div>
                                             </div>
@@ -524,7 +524,7 @@
                                         <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border {{ $doc->jenjang->badgeClasses() }}">
                                             {{ $doc->jenjang->label() }}
                                         </span>
-                                        <span class="text-xs font-bold text-slate-900">{{ $doc->operator->school_name ?? '-' }}</span>
+                                        <span class="text-xs font-bold text-slate-900">{{ $doc->operator?->effectiveSchoolName() ?? '-' }}</span>
                                     </div>
                                     <span class="px-2 py-0.5 rounded text-[10px] font-bold border {{ $doc->status->badgeClasses() }}">
                                         {{ $doc->status->label() }}

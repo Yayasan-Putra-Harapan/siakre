@@ -6,10 +6,10 @@
 @endphp
 
 <header x-data="{ mobileMenu: false, userDropdown: false }" class="fixed top-0 inset-x-0 z-40 w-full glass-header select-none">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <div class="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
 
         <!-- Left Brand & Logotype (Yayasan Putra Harapan Cobalt Identity) -->
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 shrink-0">
             <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 group">
                 <div class="w-10 h-10 rounded-xl bg-[#EEF4FF] p-1 border border-[#C9DCFE] shadow-2xs flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
                     <img src="{{ asset('images/logo-putra-harapan.png') }}"
@@ -29,12 +29,12 @@
         </div>
 
         <!-- Center Desktop Navigation Pills (Pinterest Blue Design System) -->
-        <nav class="hidden lg:flex items-center gap-1 bg-[#EEF4FF] p-1 rounded-xl border border-[#DCE5F6]">
+        <nav class="hidden lg:flex items-center gap-1 bg-[#EEF4FF] p-1 rounded-xl border border-[#DCE5F6] overflow-x-auto no-scrollbar">
             <!-- Dashboard -->
             @php $isDash = request()->routeIs('admin.dashboard'); @endphp
             <a href="{{ route('admin.dashboard') }}"
-               class="nav-pill {{ $isDash ? 'active font-bold' : '' }}">
-                <svg class="w-4 h-4 {{ $isDash ? 'text-white' : 'text-[#2563EB]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+               class="nav-pill whitespace-nowrap {{ $isDash ? 'active font-bold' : '' }}">
+                <svg class="w-4 h-4 shrink-0 {{ $isDash ? 'text-white' : 'text-[#2563EB]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
                 </svg>
                 <span>Dashboard</span>
@@ -43,8 +43,8 @@
             <!-- Manajemen Operator -->
             @php $isOps = request()->routeIs('admin.operators.*'); @endphp
             <a href="{{ route('admin.operators.index') }}"
-               class="nav-pill {{ $isOps ? 'active font-bold' : '' }}">
-                <svg class="w-4 h-4 {{ $isOps ? 'text-white' : 'text-[#2563EB]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+               class="nav-pill whitespace-nowrap {{ $isOps ? 'active font-bold' : '' }}">
+                <svg class="w-4 h-4 shrink-0 {{ $isOps ? 'text-white' : 'text-[#2563EB]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
                 <span>Manajemen Operator</span>
@@ -53,8 +53,8 @@
             <!-- Pedoman Penilaian BAN-PDM -->
             @php $isRegs = request()->routeIs('admin.regulations.*'); @endphp
             <a href="{{ route('admin.regulations.index') }}"
-               class="nav-pill {{ $isRegs ? 'active font-bold' : '' }}">
-                <svg class="w-4 h-4 {{ $isRegs ? 'text-white' : 'text-[#2563EB]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+               class="nav-pill whitespace-nowrap {{ $isRegs ? 'active font-bold' : '' }}">
+                <svg class="w-4 h-4 shrink-0 {{ $isRegs ? 'text-white' : 'text-[#2563EB]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                 </svg>
                 <span>Pedoman BAN-PDM</span>
@@ -63,21 +63,31 @@
             <!-- Monitoring Dokumen -->
             @php $isMon = request()->routeIs('admin.monitoring.*'); @endphp
             <a href="{{ route('admin.monitoring.index') }}"
-               class="nav-pill {{ $isMon ? 'active font-bold' : '' }}">
-                <svg class="w-4 h-4 {{ $isMon ? 'text-white' : 'text-[#2563EB]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+               class="nav-pill whitespace-nowrap {{ $isMon ? 'active font-bold' : '' }}">
+                <svg class="w-4 h-4 shrink-0 {{ $isMon ? 'text-white' : 'text-[#2563EB]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
                 <span>Monitoring Dokumen</span>
-                <span class="px-1.5 py-0.2 rounded text-[10px] font-bold {{ $isMon ? 'bg-white/20 text-white border border-white/30' : 'bg-white text-[#1B4CB8] border border-[#C9DCFE]' }}">
+                <span class="hidden xl:inline-flex px-1.5 py-0.2 rounded text-[10px] font-bold {{ $isMon ? 'bg-white/20 text-white border border-white/30' : 'bg-white text-[#1B4CB8] border border-[#C9DCFE]' }}">
                     Prediksi
                 </span>
+            </a>
+
+            <!-- Drive Sekolah (Read-Only Monitoring per Lembaga) -->
+            @php $isDrive = request()->routeIs('admin.drives.*'); @endphp
+            <a href="{{ route('admin.drives.index') }}"
+               class="nav-pill whitespace-nowrap {{ $isDrive ? 'active font-bold' : '' }}">
+                <svg class="w-4 h-4 shrink-0 {{ $isDrive ? 'text-white' : 'text-[#2563EB]' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                </svg>
+                <span>Drive Sekolah</span>
             </a>
         </nav>
 
         <!-- Right Controls: Status, Bell & Profile Dropdown -->
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2 shrink-0">
             <!-- Status Badge -->
-            <div class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF4FF] border border-[#C9DCFE] text-[#0F327F] text-xs font-semibold">
+            <div class="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF4FF] border border-[#C9DCFE] text-[#0F327F] text-xs font-semibold whitespace-nowrap shrink-0">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#2563EB] animate-pulse"></span>
                 <span>Sistem Siap</span>
             </div>
@@ -89,11 +99,11 @@
             <div class="relative" @click.outside="userDropdown = false">
                 <button type="button"
                         @click="userDropdown = !userDropdown"
-                        class="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-[#DCE5F6] bg-white hover:bg-[#EEF4FF] transition cursor-pointer shadow-2xs">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-[#0F327F] to-[#2563EB] text-white font-bold flex items-center justify-center text-xs shadow-2xs">
+                        class="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-[#DCE5F6] bg-white hover:bg-[#EEF4FF] transition cursor-pointer shadow-2xs whitespace-nowrap">
+                    <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-[#0F327F] to-[#2563EB] text-white font-bold flex items-center justify-center text-xs shadow-2xs shrink-0">
                         {{ $initial }}
                     </div>
-                    <span class="hidden md:inline-block text-xs font-semibold text-[#051847] max-w-[120px] truncate">
+                    <span class="hidden md:inline-block text-xs font-semibold text-[#051847] max-w-[180px] truncate">
                         {{ $adminName }}
                     </span>
                     <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200"
@@ -209,6 +219,20 @@
             </div>
             <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]">
                 Prediksi
+            </span>
+        </a>
+
+        <a href="{{ route('admin.drives.index') }}"
+           @click="mobileMenu = false"
+           class="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold {{ request()->routeIs('admin.drives.*') ? 'bg-[#2563EB] text-white' : 'text-[#051847] hover:bg-[#EEF4FF]' }}">
+            <div class="flex items-center gap-3">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                </svg>
+                <span>Drive Sekolah</span>
+            </div>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]">
+                Pantau
             </span>
         </a>
 

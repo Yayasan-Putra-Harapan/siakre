@@ -19,26 +19,46 @@ trait BelongsToSchoolUnit
 
     /**
      * Scope records to the operator's currently assigned SchoolUnit (preserving handover continuity).
+     *
+     * @param  int|list<int>|null  $fallbackUserIds
      */
-    public function scopeForSchoolUnit(Builder $query, ?int $unitId, ?int $fallbackUserId = null): Builder
+    public function scopeForSchoolUnit(Builder $query, ?int $unitId, int|array|null $fallbackUserIds = null): Builder
     {
+        $userIds = is_array($fallbackUserIds)
+            ? array_values(array_filter(array_map('intval', $fallbackUserIds), static fn (int $id): bool => $id > 0))
+            : ($fallbackUserIds !== null ? [(int) $fallbackUserIds] : []);
+
         if ($unitId !== null) {
-            return $query->where(function (Builder $q) use ($unitId, $fallbackUserId): void {
+            return $query->where(function (Builder $q) use ($unitId, $userIds): void {
                 $q->where('school_unit_id', $unitId);
 
-                if ($fallbackUserId !== null) {
-                    $q->orWhere(function (Builder $legacy) use ($fallbackUserId): void {
-                        $legacy->whereNull('school_unit_id')->where('user_id', $fallbackUserId);
+                if (! empty($userIds)) {
+                    $q->orWhere(function (Builder $legacy) use ($userIds): void {
+                        $legacy->whereNull('school_unit_id')->whereIn('user_id', $userIds);
                     });
                 }
             });
         }
 
-        if ($fallbackUserId !== null) {
-            return $query->where('user_id', $fallbackUserId);
+        if (! empty($userIds)) {
+            return $query->whereIn('user_id', $userIds);
         }
 
         return $query->whereRaw('1 = 0');
+    }
+
+    /**
+     * Determine whether this record belongs strictly to the given SchoolUnit.
+     *
+     * @param  list<int>  $legacyUserIds
+     */
+    public function belongsToUnit(SchoolUnit $unit, array $legacyUserIds = []): bool
+    {
+        if ($this->school_unit_id !== null) {
+            return (int) $this->school_unit_id === (int) $unit->id;
+        }
+
+        return in_array((int) $this->user_id, $legacyUserIds, true);
     }
 
     /**

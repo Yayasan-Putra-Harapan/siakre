@@ -57,4 +57,24 @@ class ArchiveFolder extends Model
     {
         return $this->hasMany(ArchiveFile::class, 'archive_folder_id')->latest();
     }
+
+    /**
+     * Ordered ancestor chain ending at this folder (cycle-safe for UI breadcrumbs).
+     *
+     * @return list<self>
+     */
+    public function breadcrumbTrail(): array
+    {
+        $trail = [];
+        $seenIds = [];
+        $cursor = $this;
+
+        while ($cursor !== null && ! in_array($cursor->id, $seenIds, true)) {
+            $seenIds[] = $cursor->id;
+            array_unshift($trail, $cursor);
+            $cursor = $cursor->parent_id ? self::find($cursor->parent_id) : null;
+        }
+
+        return $trail;
+    }
 }

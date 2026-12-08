@@ -40,7 +40,7 @@
             'jenjang' => $doc->jenjang->value,
             'jenjang_label' => $doc->jenjang->label(),
             'jenjang_badge' => $doc->jenjang->badgeClasses(),
-            'school_name' => $doc->operator->school_name ?? '-',
+            'school_name' => $doc->operator?->effectiveSchoolName() ?? '-',
             'operator_name' => $doc->operator->name ?? '-',
             'document_title' => $doc->document_title,
             'indicator_code' => $doc->indicator_code,
@@ -143,7 +143,7 @@
                     </div>
                     <h3 class="text-sm font-bold text-[#051847]">Siapkan Operator Sekolah</h3>
                     <p class="text-xs text-slate-500 leading-relaxed">
-                        Buat akun atau lakukan serah terima penanggung jawab (PIC) untuk unit TPA hingga SMA.
+                        Buat akun atau lakukan serah terima penanggung jawab (PJ) untuk unit TPA hingga SMA.
                     </p>
                 </div>
                 <span class="text-xs font-bold text-[#2563EB] inline-flex items-center gap-1 group-hover:underline">

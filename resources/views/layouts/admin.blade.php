@@ -30,7 +30,7 @@
     <div class="h-16 shrink-0" aria-hidden="true"></div>
 
     <!-- Main Workspace Area -->
-    <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <main class="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <!-- Toast Notifications -->
         @include('components.admin.toast')
 
@@ -51,7 +51,7 @@
 
     <!-- Refined Institutional Footer -->
     <footer class="mt-auto border-t border-[#DCE5F6] bg-white/85 backdrop-blur-xs py-7 text-xs text-slate-500">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+        <div class="w-full px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
             <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-xl bg-[#EEF4FF] p-1 border border-[#C9DCFE] shrink-0">
                     <img src="{{ asset('images/logo-putra-harapan.png') }}" alt="Logo" class="w-full h-full object-contain">

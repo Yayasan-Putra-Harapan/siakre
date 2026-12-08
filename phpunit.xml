@@ -32,5 +32,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="MDM_ENABLED" value="false"/>
+        <env name="MDM_BASE_URL" value="https://mdm.putraharapan.my.id"/>
+        <env name="SIAKRE_INTEGRATION_TOKEN" value="test-siakre-integration-secret"/>
     </php>
 </phpunit>

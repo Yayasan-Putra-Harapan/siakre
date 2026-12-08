@@ -59,10 +59,18 @@ body {
     overflow-x: clip;
 }
 
-/* Thunderbird Clean Operator Surfaces */
+/* Clean Operator Surfaces (Theme-Aware Across All School Units) */
 .operator-shell {
     background-color: #fafafa;
-    background-image: none;
+    background-image:
+        radial-gradient(at 0% 0%, color-mix(in srgb, var(--op-primary, transparent) 5%, transparent) 0px, transparent 42%),
+        radial-gradient(at 100% 100%, color-mix(in srgb, var(--op-tint-400, transparent) 5%, transparent) 0px, transparent 42%);
+    background-attachment: fixed;
+}
+
+.operator-shell ::selection {
+    background-color: var(--op-tint-100, #FFDDDD);
+    color: var(--op-ink, #500000);
 }
 
 .operator-glass-nav {
@@ -82,12 +90,35 @@ body {
 }
 
 .thunderbird-card:hover {
-    border-color: #ffc1c1;
-    box-shadow: 0 8px 24px -6px rgba(255, 38, 38, 0.08);
+    border-color: var(--op-border, #ffc1c1);
+    box-shadow: 0 8px 24px -6px var(--op-hover-shadow, rgba(255, 38, 38, 0.08));
+}
+
+.op-hover-border:hover {
+    border-color: var(--op-border, #ffc1c1) !important;
+}
+
+.op-hover-row:hover {
+    background-color: color-mix(in srgb, var(--op-light, #FFF0F0) 60%, #ffffff) !important;
+}
+
+.op-hover-tile:hover {
+    border-color: var(--op-border, #ffc1c1) !important;
+    background-color: color-mix(in srgb, var(--op-light, #FFF0F0) 50%, #ffffff) !important;
+}
+
+.operator-shell input[type="text"]:focus,
+.operator-shell input[type="email"]:focus,
+.operator-shell input[type="password"]:focus,
+.operator-shell input[type="number"]:focus,
+.operator-shell select:focus,
+.operator-shell textarea:focus {
+    border-color: var(--op-primary, #FF2626) !important;
+    box-shadow: 0 0 0 3px var(--op-ring-shadow, rgba(255, 193, 193, 0.45)) !important;
 }
 
 .thunderbird-gradient-hero {
-    background: linear-gradient(135deg, #ff5959 0%, #ff2626 48%, #db0000 100%);
+    background: var(--op-hero-gradient, linear-gradient(135deg, #ff5959 0%, #ff2626 48%, #db0000 100%));
     color: #ffffff;
 }
 

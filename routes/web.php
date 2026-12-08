@@ -5,7 +5,10 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DocumentMonitoringController;
 use App\Http\Controllers\Admin\OperatorController;
 use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\SchoolDriveController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\OperatorInviteController;
+use App\Http\Controllers\Auth\SsoController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Operator\ArchiveDriveController;
 use App\Http\Controllers\Operator\DashboardController as OperatorDashboardController;
@@ -21,14 +24,19 @@ Route::get('/', function () {
             : redirect()->route('operator.dashboard');
     }
 
-    return redirect()->route('login');
-});
+    return view('welcome');
+})->name('home');
 
 // Authentication Routes
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->name('login.submit');
+    Route::get('/sso/login', [SsoController::class, 'redirect'])->name('sso.login');
 });
+
+Route::get('/sso/callback', [SsoController::class, 'callback'])->name('sso.callback');
+Route::get('/invite/{token}', [OperatorInviteController::class, 'show'])->name('operator.invite.show');
+Route::post('/invite/{token}', [OperatorInviteController::class, 'claim'])->name('operator.invite.claim');
 
 Route::post('/logout', [LoginController::class, 'logout'])
     ->middleware('auth')
@@ -58,8 +66,12 @@ Route::middleware(['auth', 'admin'])
         });
 
         // Manajemen Akun Operator & Serah Terima Unit Sekolah
+        Route::post('operators/sync-mdm', [OperatorController::class, 'syncMdm'])
+            ->name('operators.sync-mdm');
         Route::post('operators/handover', [OperatorController::class, 'handover'])
             ->name('operators.handover');
+        Route::post('operators/{operator}/invite', [OperatorController::class, 'regenerateInvite'])
+            ->name('operators.invite');
         Route::resource('operators', OperatorController::class)->except(['show']);
         Route::patch('operators/{operator}/toggle-status', [OperatorController::class, 'toggleStatus'])
             ->name('operators.toggle-status');
@@ -68,10 +80,18 @@ Route::middleware(['auth', 'admin'])
         Route::prefix('monitoring')->as('monitoring.')->group(function (): void {
             Route::get('/', [DocumentMonitoringController::class, 'index'])->name('index');
             Route::get('/predictions/{prediction}', [DocumentMonitoringController::class, 'showPrediction'])->name('prediction.show');
+            Route::get('/predictions/{prediction}/report', [DocumentMonitoringController::class, 'reportPrediction'])->name('prediction.report');
             Route::get('/{document}', [DocumentMonitoringController::class, 'show'])->name('show');
             Route::patch('/{document}/status', [DocumentMonitoringController::class, 'updateStatus'])->name('update-status');
             Route::get('/{document}/download', [DocumentMonitoringController::class, 'download'])->name('download');
             Route::get('/{document}/preview', [DocumentMonitoringController::class, 'preview'])->name('preview');
+        });
+
+        // Drive Sekolah per Lembaga (Hanya Pantau / Read-Only, Tanpa Upload/Edit/Hapus)
+        Route::prefix('drive-sekolah')->as('drives.')->group(function (): void {
+            Route::get('/', [SchoolDriveController::class, 'index'])->name('index');
+            Route::get('/{unit}/files/{file}/preview', [SchoolDriveController::class, 'previewFile'])->name('files.preview');
+            Route::get('/{unit}/files/{file}/download', [SchoolDriveController::class, 'downloadFile'])->name('files.download');
         });
 
         // Peraturan Penilaian BAN-PDM (Upload Otomatis / Manual, Review & Pengesahan, Riwayat)
@@ -123,6 +143,7 @@ Route::middleware(['auth', 'operator'])
         // Prediction History & In-Place Component Repair
         Route::get('/riwayat', [PredictionWizardController::class, 'history'])->name('predictions.history');
         Route::get('/riwayat/{prediction}', [PredictionWizardController::class, 'show'])->name('predictions.show');
+        Route::get('/riwayat/{prediction}/report', [PredictionWizardController::class, 'report'])->name('predictions.report');
         Route::patch('/riwayat/{prediction}/arsip', [PredictionWizardController::class, 'archive'])->name('predictions.archive');
         Route::patch('/riwayat/{prediction}/pulihkan', [PredictionWizardController::class, 'restore'])->name('predictions.restore');
         Route::delete('/riwayat/{prediction}', [PredictionWizardController::class, 'destroy'])->name('predictions.destroy');

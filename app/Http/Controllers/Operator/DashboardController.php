@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Operator;
 
 use App\Enums\DocumentStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Operator\Concerns\ResolvesOperatorViews;
 use App\Models\AccreditationDocument;
 use App\Models\AccreditationPrediction;
 use App\Models\ArchiveFile;
@@ -15,6 +16,8 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    use ResolvesOperatorViews;
+
     /**
      * Display the main Operator portal dashboard tailored to the unit's logo theme.
      */
@@ -82,7 +85,7 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
-        return view('operator.dashboard', [
+        return view($this->resolveOperatorView($operator, 'dashboard'), [
             'operator' => $operator,
             'activeRegulation' => $activeRegulation,
             'foldersCount' => $foldersCount,
