@@ -63,7 +63,7 @@ class SsoController extends Controller
             ]);
         }
 
-        $user = $this->syncService->syncAuthenticatedUser($mdmUser, $token);
+        $user = $this->syncService->syncAuthenticatedUser($mdmUser, $this->mdmClient->resolveToken($token));
         if (! $user->is_active || (! $user->isAdmin() && ! $user->hasActiveOperatorAccess())) {
             return redirect()->route('login')->withErrors([
                 'email' => 'Akun Yayasan Anda belum memiliki penugasan aktif sebagai Administrator atau Operator SISPENA di SIAKRE.',
@@ -73,7 +73,11 @@ class SsoController extends Controller
         Auth::login($user);
         $user->update(['last_login_at' => now()]);
         $request->session()->regenerate();
-        $request->session()->put('mdm_token', $token);
+        if ($this->mdmClient->hasSystemToken()) {
+            $request->session()->forget('mdm_token');
+        } else {
+            $request->session()->put('mdm_token', $token);
+        }
 
         return $user->isAdmin()
             ? redirect()->route('admin.dashboard')

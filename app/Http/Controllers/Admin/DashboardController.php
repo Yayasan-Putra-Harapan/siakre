@@ -9,6 +9,7 @@ use App\Models\AccreditationDocument;
 use App\Models\AssessmentRegulation;
 use App\Models\SchoolUnit;
 use App\Models\User;
+use App\Services\MasterDataClientService;
 use App\Services\MasterDataSyncService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,6 +17,7 @@ use Illuminate\View\View;
 class DashboardController extends Controller
 {
     public function __construct(
+        private readonly MasterDataClientService $mdmClient,
         private readonly MasterDataSyncService $syncService
     ) {}
 
@@ -24,7 +26,7 @@ class DashboardController extends Controller
      */
     public function index(Request $request): View
     {
-        $mdmToken = (string) $request->session()->get('mdm_token', '');
+        $mdmToken = $this->mdmClient->resolveToken($request->session()->get('mdm_token'));
         $syncedUnits = $mdmToken !== ''
             ? $this->syncService->syncUnitsFromMdm($mdmToken, withCounts: true)->keyBy(static fn (SchoolUnit $u): string => $u->jenjang->value)
             : SchoolUnit::all()->keyBy(static fn (SchoolUnit $u): string => $u->jenjang->value);

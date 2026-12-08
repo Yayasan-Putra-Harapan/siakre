@@ -116,9 +116,10 @@ class MasterDataSyncService
      *
      * @return Collection<int, SchoolUnit>
      */
-    public function syncUnitsFromMdm(string $token, bool $withCounts = false, bool $force = false): Collection
+    public function syncUnitsFromMdm(?string $token = null, bool $withCounts = false, bool $force = false): Collection
     {
-        if (! $this->client->isEnabled() || trim($token) === '') {
+        $resolvedToken = $this->client->resolveToken($token);
+        if (! $this->client->isEnabled() || $resolvedToken === '') {
             return SchoolUnit::orderedByJenjang()->get();
         }
 
@@ -127,7 +128,7 @@ class MasterDataSyncService
             return SchoolUnit::orderedByJenjang()->get();
         }
 
-        $listResult = $this->client->fetchUnits($token);
+        $listResult = $this->client->fetchUnits($resolvedToken);
         if (! $listResult['ok'] || empty($listResult['items'])) {
             return SchoolUnit::orderedByJenjang()->get();
         }
@@ -135,7 +136,7 @@ class MasterDataSyncService
         foreach ($listResult['items'] as $unitPayload) {
             $detailPayload = $unitPayload;
             if ($withCounts && ! empty($unitPayload['id']) && Jenjang::fromMasterJenjang($unitPayload['jenjang'] ?? null) !== null) {
-                $detail = $this->client->fetchUnit($token, (int) $unitPayload['id']);
+                $detail = $this->client->fetchUnit($resolvedToken, (int) $unitPayload['id']);
                 if ($detail['ok'] && ! empty($detail['item'])) {
                     $detailPayload = array_merge($unitPayload, $detail['item']);
                 }
@@ -156,11 +157,13 @@ class MasterDataSyncService
      */
     public function syncAuthenticatedUser(array $mdmUser, ?string $token = null): User
     {
-        if ($token && $this->isMdmSuperadmin($mdmUser)) {
-            $this->syncUnitsFromMdm($token, withCounts: false);
+        $resolvedToken = $this->client->resolveToken($token);
+
+        if ($resolvedToken !== '' && $this->isMdmSuperadmin($mdmUser)) {
+            $this->syncUnitsFromMdm($resolvedToken, withCounts: false);
         }
 
-        return DB::transaction(function () use ($mdmUser, $token): User {
+        return DB::transaction(function () use ($mdmUser, $resolvedToken): User {
             $user = $this->upsertShadowUser($mdmUser);
 
             if ($this->isMdmSuperadmin($mdmUser)) {
@@ -178,8 +181,8 @@ class MasterDataSyncService
             $mappedUnit = null;
             if (! empty($mdmUser['unit']) && is_array($mdmUser['unit'])) {
                 $mappedUnit = $this->syncUnitFromPayload($mdmUser['unit']);
-            } elseif (! empty($mdmUser['unit_id']) && $token) {
-                $fetchedUnit = $this->client->fetchUnit($token, (int) $mdmUser['unit_id']);
+            } elseif (! empty($mdmUser['unit_id']) && $resolvedToken !== '') {
+                $fetchedUnit = $this->client->fetchUnit($resolvedToken, (int) $mdmUser['unit_id']);
                 if ($fetchedUnit['ok']) {
                     $mappedUnit = $this->syncUnitFromPayload($fetchedUnit['item']);
                 }
@@ -442,9 +445,10 @@ class MasterDataSyncService
      *     mapped_jenjang: ?string
      * }>
      */
-    public function fetchAssignableMdmEmployees(string $token, bool $force = false): array
+    public function fetchAssignableMdmEmployees(?string $token = null, bool $force = false): array
     {
-        if (! $this->client->isEnabled() || trim($token) === '') {
+        $resolvedToken = $this->client->resolveToken($token);
+        if (! $this->client->isEnabled() || $resolvedToken === '') {
             return [];
         }
 
@@ -456,7 +460,7 @@ class MasterDataSyncService
             }
         }
 
-        $unitsResult = $this->client->fetchUnits($token);
+        $unitsResult = $this->client->fetchUnits($resolvedToken);
         $unitMap = [];
         foreach ($unitsResult['items'] as $u) {
             if (! empty($u['id'])) {
@@ -464,7 +468,7 @@ class MasterDataSyncService
             }
         }
 
-        $usersResult = $this->client->fetchUsers($token, ['is_aktif' => 1], 100, 10);
+        $usersResult = $this->client->fetchUsers($resolvedToken, ['is_aktif' => 1], 100, 10);
         if (! $usersResult['ok']) {
             return [];
         }
@@ -523,12 +527,13 @@ class MasterDataSyncService
      */
     public function resolveActiveAcademicYear(?string $token = null): string
     {
-        if (! $this->client->isEnabled() || empty($token)) {
+        $resolvedToken = $this->client->resolveToken($token);
+        if (! $this->client->isEnabled() || $resolvedToken === '') {
             return '2025/2026';
         }
 
-        return (string) Cache::remember('siakre_mdm_active_academic_year', now()->addMinutes(10), function () use ($token): string {
-            $result = $this->client->fetchAcademicYears($token);
+        return (string) Cache::remember('siakre_mdm_active_academic_year', now()->addMinutes(10), function () use ($resolvedToken): string {
+            $result = $this->client->fetchAcademicYears($resolvedToken);
             if (! $result['ok'] || empty($result['items'])) {
                 return '2025/2026';
             }

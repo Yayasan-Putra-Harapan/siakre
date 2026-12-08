@@ -41,7 +41,7 @@ class OperatorController extends Controller
         }
 
         $mdmEnabled = $this->mdmClient->isEnabled();
-        $mdmToken = (string) $request->session()->get('mdm_token', '');
+        $mdmToken = $this->mdmClient->resolveToken($request->session()->get('mdm_token'));
         $mdmEmployees = [];
 
         if ($mdmEnabled && $mdmToken !== '') {
@@ -135,9 +135,9 @@ class OperatorController extends Controller
             return back()->with('info', 'Integrasi Master Data belum diaktifkan di konfigurasi sistem.');
         }
 
-        $token = (string) $request->session()->get('mdm_token', '');
+        $token = $this->mdmClient->resolveToken($request->session()->get('mdm_token'));
         if ($token === '') {
-            return back()->with('error', 'Token sesi Master Data belum tersedia. Silakan keluar lalu masuk kembali menggunakan akun Master Data.');
+            return back()->with('error', 'Token Master Data belum tersedia. Konfigurasikan MDM_API_TOKEN atau masuk kembali menggunakan akun Master Data.');
         }
 
         $units = $this->syncService->syncUnitsFromMdm($token, withCounts: true, force: true);
@@ -154,7 +154,7 @@ class OperatorController extends Controller
     public function create(Request $request): View
     {
         $mdmEnabled = $this->mdmClient->isEnabled();
-        $mdmToken = (string) $request->session()->get('mdm_token', '');
+        $mdmToken = $this->mdmClient->resolveToken($request->session()->get('mdm_token'));
         $mdmEmployees = [];
 
         if ($mdmEnabled && $mdmToken !== '') {
@@ -386,7 +386,7 @@ class OperatorController extends Controller
         $revokePrevious = $assignmentAction === 'replace';
 
         if ($validated['handover_mode'] === 'mdm') {
-            $mdmToken = (string) $request->session()->get('mdm_token', '');
+            $mdmToken = $this->mdmClient->resolveToken($request->session()->get('mdm_token'));
             $resolvedUser = $this->resolveMdmEmployeeForAssignment((int) $validated['master_user_id'], $mdmToken);
             if ($resolvedUser instanceof RedirectResponse) {
                 return $resolvedUser;
@@ -666,7 +666,7 @@ class OperatorController extends Controller
             'jenjang.required' => 'Unit sekolah / jenjang akreditasi wajib dipilih.',
         ]);
 
-        $mdmToken = (string) $request->session()->get('mdm_token', '');
+        $mdmToken = $this->mdmClient->resolveToken($request->session()->get('mdm_token'));
         $employee = $this->resolveMdmEmployeeForAssignment((int) $validated['master_user_id'], $mdmToken);
         if ($employee instanceof RedirectResponse) {
             return $employee;

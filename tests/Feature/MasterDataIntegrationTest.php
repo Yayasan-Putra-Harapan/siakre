@@ -781,4 +781,96 @@ class MasterDataIntegrationTest extends TestCase
             ->assertRedirect(route('admin.operators.index'));
         $this->get(route('operator.invite.show', ['token' => $newAydenToken]))->assertStatus(410);
     }
+
+    public function test_single_static_mdm_api_token_syncs_data_and_immediately_revokes_temporary_login_token(): void
+    {
+        config([
+            'services.mdm.enabled' => true,
+            'services.mdm.base_url' => 'https://mdm.putraharapan.my.id',
+            'services.mdm.api_token' => 'siakre-static-system-token-999',
+        ]);
+
+        $units = $this->sampleMdmUnits();
+        $superadmin = [
+            'id' => 1,
+            'name' => 'Superadmin Yayasan',
+            'username' => 'admin',
+            'email' => 'admin@yayasan.ac.id',
+            'role' => 'superadmin',
+            'unit_id' => null,
+            'is_aktif' => true,
+        ];
+        $smpTeacher = [
+            'id' => 25,
+            'name' => 'Rina Wijaya, M.Pd',
+            'username' => '198801012015032001',
+            'email' => 'rina.smp@putraharapan.sch.id',
+            'role' => 'guru',
+            'unit_id' => 4,
+            'unit' => $units[3],
+            'is_aktif' => true,
+            'karyawan_id' => 25,
+        ];
+
+        Http::fake([
+            'https://mdm.putraharapan.my.id/api/v1/auth/login' => Http::response([
+                'status' => 'success',
+                'data' => [
+                    'token' => 'temp-per-login-token-123',
+                    'user' => $superadmin,
+                ],
+            ], 200),
+            'https://mdm.putraharapan.my.id/api/v1/auth/logout' => Http::response(['status' => 'success'], 200),
+            'https://mdm.putraharapan.my.id/api/v1/units*' => Http::response([
+                'data' => $units,
+                'meta' => ['current_page' => 1, 'last_page' => 1],
+            ], 200),
+            'https://mdm.putraharapan.my.id/api/v1/users/25' => Http::response(['data' => $smpTeacher], 200),
+            'https://mdm.putraharapan.my.id/api/v1/users*' => Http::response([
+                'data' => [$smpTeacher],
+                'meta' => ['current_page' => 1, 'last_page' => 1],
+            ], 200),
+        ]);
+
+        // 1. Admin logs in via /login: verifies credentials, immediately revokes temporary login token,
+        // omits session mdm_token, and syncs units using the static MDM_API_TOKEN.
+        $this->post(route('login.submit'), [
+            'email' => 'admin@yayasan.ac.id',
+            'password' => 'secret123',
+        ])->assertRedirect(route('admin.dashboard'))
+            ->assertSessionMissing('mdm_token');
+
+        Http::assertSent(static function (\Illuminate\Http\Client\Request $req): bool {
+            return str_contains($req->url(), '/api/v1/auth/logout')
+                && $req->hasHeader('Authorization', 'Bearer temp-per-login-token-123');
+        });
+
+        Http::assertSent(static function (\Illuminate\Http\Client\Request $req): bool {
+            return str_contains($req->url(), '/api/v1/units')
+                && $req->hasHeader('Authorization', 'Bearer siakre-static-system-token-999');
+        });
+
+        $admin = User::where('email', 'admin@yayasan.ac.id')->firstOrFail();
+
+        // 2. Subsequent syncMdm & operator assignment work cleanly with empty session mdm_token
+        $this->actingAs($admin)
+            ->post(route('admin.operators.sync-mdm'))
+            ->assertRedirect(route('admin.operators.index'))
+            ->assertSessionHas('success');
+
+        $this->actingAs($admin)
+            ->post(route('admin.operators.store'), [
+                'master_user_id' => 25,
+                'jenjang' => Jenjang::Smp->value,
+                'assignment_action' => 'add',
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.operators.index'))
+            ->assertSessionHas('generated_invite');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'rina.smp@putraharapan.sch.id',
+            'jenjang' => Jenjang::Smp->value,
+        ]);
+    }
 }

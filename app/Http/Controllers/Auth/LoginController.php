@@ -120,7 +120,7 @@ class LoginController extends Controller
             ])->onlyInput('email');
         }
 
-        $user = $this->syncService->syncAuthenticatedUser($mdmUser, $token);
+        $user = $this->syncService->syncAuthenticatedUser($mdmUser, $this->mdmClient->resolveToken($token));
 
         if (! $user->is_active) {
             $this->mdmClient->logout($token);
@@ -141,7 +141,15 @@ class LoginController extends Controller
         Auth::login($user, $remember);
         $user->update(['last_login_at' => now()]);
         $request->session()->regenerate();
-        $request->session()->put('mdm_token', $token);
+
+        // When SIAKRE uses a single static MDM system token, immediately revoke the temporary per-login token
+        // so personal_access_tokens on Master Data never accumulate even if the user never clicks Logout.
+        if ($this->mdmClient->hasSystemToken()) {
+            $this->mdmClient->logout($token);
+            $request->session()->forget('mdm_token');
+        } else {
+            $request->session()->put('mdm_token', $token);
+        }
 
         return $this->redirectBasedOnRole();
     }

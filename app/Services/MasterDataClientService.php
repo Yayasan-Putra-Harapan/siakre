@@ -20,6 +20,35 @@ class MasterDataClientService
         return rtrim((string) config('services.mdm.base_url', ''), '/');
     }
 
+    /**
+     * Get the configured static system API token for SIAKRE -> MDM synchronization.
+     */
+    public function systemToken(): string
+    {
+        return trim((string) config('services.mdm.api_token', ''));
+    }
+
+    /**
+     * Determine whether SIAKRE is configured to use a single static MDM system token.
+     */
+    public function hasSystemToken(): bool
+    {
+        return $this->systemToken() !== '';
+    }
+
+    /**
+     * Resolve the effective MDM API bearer token: prefer static system token, falling back to session token.
+     */
+    public function resolveToken(?string $sessionToken = null): string
+    {
+        $systemToken = $this->systemToken();
+        if ($systemToken !== '') {
+            return $systemToken;
+        }
+
+        return trim((string) $sessionToken);
+    }
+
     public function ssoLoginUrl(): ?string
     {
         $url = config('services.mdm.sso_login_url');
