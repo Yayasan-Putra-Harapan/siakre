@@ -17,7 +17,7 @@
                         Admin
                     </span>
                 </div>
-                <p class="text-[11px] text-slate-400 font-medium truncate">Putra Harapan Group</p>
+                <p class="text-[11px] text-slate-400 font-medium truncate">Sistem Akreditasi Internal</p>
             </div>
         </a>
 

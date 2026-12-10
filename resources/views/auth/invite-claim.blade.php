@@ -40,7 +40,7 @@
                                 Undangan Resmi
                             </span>
                         </div>
-                        <p class="text-xs text-slate-300 mt-0.5 leading-snug">Yayasan Putra Harapan</p>
+                        <p class="text-xs text-slate-300 mt-0.5 leading-snug">Sistem Akreditasi Internal</p>
                     </div>
                 </div>
 

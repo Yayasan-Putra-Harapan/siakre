@@ -18,7 +18,7 @@
                         {{ $opJenjang->label() }}
                     </span>
                 </div>
-                <p class="text-[11px] text-slate-400 font-medium truncate">{{ $opSchoolName ?? ($opUser->school_name ?: 'Putra Harapan') }}</p>
+                <p class="text-[11px] text-slate-400 font-medium truncate">Sistem Akreditasi Internal</p>
             </div>
         </a>
 

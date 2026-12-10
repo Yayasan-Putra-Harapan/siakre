@@ -13,7 +13,7 @@
                     <span class="px-1.5 py-0.2 rounded text-[9px] font-bold text-white uppercase"
                           style="background-color: {{ $opTheme['primary'] }};">{{ $opJenjang->label() }}</span>
                 </div>
-                <span class="block text-[10px] text-slate-500 leading-none truncate">{{ $opSchoolName ?? ($opUser->school_name ?: 'Putra Harapan') }}</span>
+                <span class="block text-[10px] text-slate-500 leading-none truncate">Sistem Akreditasi Internal</span>
             </div>
         </a>
 

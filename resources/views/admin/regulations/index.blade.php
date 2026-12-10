@@ -13,7 +13,6 @@
                         <span class="w-2 h-2 rounded-full bg-[#2563EB] animate-pulse"></span>
                         Pusat Dokumen &amp; Regulasi BAN-PDM
                     </span>
-                    <span class="text-xs text-slate-400 font-mono">{{ $statusCounts['all'] }} Pedoman Terdaftar &bull; {{ $statusCounts['active'] }} Aktif</span>
                 </div>
 
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-[#051847] leading-tight tracking-tight">
@@ -32,11 +31,6 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                     </svg>
                     <span>Upload Aturan BAN-PDM</span>
-                </a>
-
-                <a href="#pedoman-aktif"
-                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#C9DCFE] bg-[#EEF4FF]/70 hover:bg-[#C9DCFE]/45 text-[#051847] font-semibold text-xs shadow-2xs transition hover:-translate-y-0.5 duration-200">
-                    <span>Tinjau Pedoman Aktif</span>
                 </a>
             </div>
         </section>

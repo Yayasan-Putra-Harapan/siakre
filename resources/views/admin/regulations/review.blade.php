@@ -57,6 +57,7 @@
              showRawText: false,
              showSawSimulator: false,
              showSawFormula: false,
+             showSimFormula: false,
              gradeAMin: {{ (float) ($rules['grade_a_min'] ?? 91) }},
              gradeBMin: {{ (float) ($rules['grade_b_min'] ?? 81) }},
              gradeCMin: {{ (float) ($rules['grade_c_min'] ?? 71) }},
@@ -74,6 +75,22 @@
              })),
              get totalCriteria() {
                  return this.components.reduce((sum, c) => sum + ((c.criteria || []).length), 0);
+             },
+             get sortedSimCriteria() {
+                 const items = [];
+                 this.components.forEach((comp, scIdx) => {
+                     (comp.criteria || []).forEach((crit, skIdx) => {
+                         items.push({ crit, comp, key: scIdx + '-' + skIdx });
+                     });
+                 });
+                 return items.sort((a, b) => {
+                     const codeA = (a.crit.code || '').trim();
+                     const codeB = (b.crit.code || '').trim();
+                     if (!codeA && !codeB) return 0;
+                     if (!codeA) return 1;
+                     if (!codeB) return -1;
+                     return codeA.localeCompare(codeB, undefined, { numeric: true, sensitivity: 'base' });
+                 });
              },
              get totalRawCriterionWeight() {
                  let total = 0;
@@ -429,8 +446,38 @@
             <div x-show="showSawSimulator" x-transition class="p-4 sm:p-5 rounded-lg bg-slate-50 border border-slate-200 space-y-4" style="display: none;">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
                     <div>
-                        <h3 class="text-xs sm:text-sm font-bold text-slate-900">Simulasi Perhitungan SAW (Benefit: r<sub>ij</sub> = X<sub>ij</sub> / 4)</h3>
-                        <p class="text-xs text-slate-500">Ubah nilai skala kuesioner (1&ndash;4) per kriteria untuk menguji akurasi rumus preferensi V<sub>i</sub> &amp; predikat akhir.</p>
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-xs sm:text-sm font-bold text-slate-900">Simulasi Perhitungan SAW</h3>
+                            <button type="button"
+                                    @click="showSimFormula = !showSimFormula"
+                                    :aria-expanded="showSimFormula.toString()"
+                                    title="Lihat rumus Normalisasi Benefit"
+                                    class="inline-flex items-center justify-center w-5 h-5 rounded-full border text-[11px] font-extrabold transition cursor-pointer"
+                                    :class="showSimFormula
+                                        ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-2xs'
+                                        : 'bg-[#EEF4FF] text-[#1B4CB8] border-[#C9DCFE] hover:bg-[#C9DCFE]/70'">
+                                ?
+                            </button>
+                        </div>
+
+                        <div x-show="showSimFormula"
+                             x-transition
+                             @click.outside="showSimFormula = false"
+                             style="display: none;"
+                             class="mt-2.5 p-3 rounded-xl bg-[#F5F8FE] border border-[#C9DCFE] text-xs text-slate-700 space-y-1 max-w-md shadow-2xs">
+                            <div class="flex items-center justify-between gap-2 pb-1 border-b border-[#DCE5F6]">
+                                <span class="font-bold text-[#051847]">Rumus Normalisasi Benefit</span>
+                                <button type="button"
+                                        @click="showSimFormula = false"
+                                        class="text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer">
+                                    Tutup &times;
+                                </button>
+                            </div>
+                            <p>
+                                <code class="bg-white px-1.5 py-0.5 rounded border border-[#C9DCFE] text-[#051847] font-mono text-[11px]">Benefit: r<sub>ij</sub> = X<sub>ij</sub> / 4</code>
+                                <span class="text-slate-500 block sm:inline sm:ml-1">(skor kriteria 1&ndash;4 dibagi nilai maksimal 4)</span>
+                            </p>
+                        </div>
                     </div>
                     <div class="flex items-center gap-3 shrink-0">
                         <div class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 text-right shadow-2xs">
@@ -457,28 +504,26 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200">
-                            <template x-for="(comp, scIdx) in components" :key="'sim-c-' + scIdx">
-                                <template x-for="(crit, skIdx) in comp.criteria" :key="'sim-k-' + scIdx + '-' + skIdx">
-                                    <tr class="hover:bg-white/60">
-                                        <td class="py-2 pr-3 font-mono font-bold text-slate-900" x-text="crit.code || ('C' + (skIdx + 1))"></td>
-                                        <td class="py-2 pr-3 text-slate-600 max-w-xs truncate" x-text="crit.title || '(Tanpa judul)'"></td>
-                                        <td class="py-2 pr-3">
-                                            <div class="flex items-center justify-center gap-1">
-                                                <template x-for="val in [1, 2, 3, 4]" :key="val">
-                                                    <button type="button"
-                                                            @click="setCriterionSimRating(crit, val)"
-                                                            :class="Math.round(criterionAvgRating(crit)) === val ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'"
-                                                            class="w-6 h-6 rounded border text-xs font-bold transition cursor-pointer"
-                                                            x-text="val"></button>
-                                                </template>
-                                            </div>
-                                        </td>
-                                        <td class="py-2 pr-3 text-right font-mono text-slate-700" x-text="(criterionAvgRating(crit) / 4).toFixed(2)"></td>
-                                        <td class="py-2 pr-3 text-right font-mono text-slate-900" x-text="normalizedCriterionWeight(crit, comp).toFixed(4)"></td>
-                                        <td class="py-2 text-right font-mono font-bold text-emerald-700"
-                                            x-text="(normalizedCriterionWeight(crit, comp) * (criterionAvgRating(crit) / 4)).toFixed(4)"></td>
-                                    </tr>
-                                </template>
+                            <template x-for="(item, sIdx) in sortedSimCriteria" :key="'sim-k-' + item.key">
+                                <tr class="hover:bg-white/60">
+                                    <td class="py-2 pr-3 font-mono font-bold text-slate-900" x-text="item.crit.code || ('C' + (sIdx + 1))"></td>
+                                    <td class="py-2 pr-3 text-slate-600 max-w-xs truncate" x-text="item.crit.title || '(Tanpa judul)'"></td>
+                                    <td class="py-2 pr-3">
+                                        <div class="flex items-center justify-center gap-1">
+                                            <template x-for="val in [1, 2, 3, 4]" :key="val">
+                                                <button type="button"
+                                                        @click="setCriterionSimRating(item.crit, val)"
+                                                        :class="Math.round(criterionAvgRating(item.crit)) === val ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'"
+                                                        class="w-6 h-6 rounded border text-xs font-bold transition cursor-pointer"
+                                                        x-text="val"></button>
+                                            </template>
+                                        </div>
+                                    </td>
+                                    <td class="py-2 pr-3 text-right font-mono text-slate-700" x-text="(criterionAvgRating(item.crit) / 4).toFixed(2)"></td>
+                                    <td class="py-2 pr-3 text-right font-mono text-slate-900" x-text="normalizedCriterionWeight(item.crit, item.comp).toFixed(4)"></td>
+                                    <td class="py-2 text-right font-mono font-bold text-emerald-700"
+                                        x-text="(normalizedCriterionWeight(item.crit, item.comp) * (criterionAvgRating(item.crit) / 4)).toFixed(4)"></td>
+                                </tr>
                             </template>
                         </tbody>
                     </table>
@@ -559,8 +604,7 @@
             <div class="space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
-                        <h3 class="text-sm sm:text-base font-bold text-slate-900">2. Review Komponen, Kriteria (Bobot W<sub>j</sub>) &amp; Pertanyaan (Skala 1&ndash;4)</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Anda bebas mengubah, menambah, atau menghapus komponen, bobot SAW per kriteria, butir penilaian, maupun pertanyaan otomatis.</p>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">2. Review Komponen, Kriteria &amp; Pertanyaan (Skala 1&ndash;4)</h3>
                     </div>
                     <button type="button"
                             @click="addComponent()"
@@ -683,7 +727,7 @@
                                         <div class="flex flex-wrap items-center justify-between gap-2">
                                             <div>
                                                 <span class="text-xs font-bold text-slate-900">Pertanyaan / Sub-indikator Evaluasi (Skala 1&ndash;4)</span>
-                                                <span class="block text-[10px] text-slate-500">1 = Kurang &bull; 2 = Cukup Baik &bull; 3 = Baik &bull; 4 = Sangat Baik &bull; Maksimal 5 otomatis per kriteria saat parsing (bebas ditambah &amp; dikurangi manual)</span>
+                                                <span class="block text-[10px] text-slate-500">1 = Kurang &bull; 2 = Cukup Baik &bull; 3 = Baik &bull; 4 = Sangat Baik</span>
                                             </div>
                                             <button type="button"
                                                     @click="addQuestion(cIdx, kIdx)"

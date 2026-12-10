@@ -52,6 +52,71 @@
             'show_url' => route('admin.monitoring.show', $doc),
         ];
     })->values();
+
+    $unitMeta = [
+        'tpa' => [
+            'label' => 'Taman Penitipan Anak',
+            'desc' => 'Taman Penitipan Anak dengan Standar Pengasuhan Kasih Sayang & Nutrisi Tumbuh Kembang Optimal.',
+            'image' => asset('images/units/tpa.jpg'),
+        ],
+        'paud' => [
+            'label' => 'Pendidikan Anak Usia Dini',
+            'desc' => 'Pendidikan Anak Usia Dini Holistik Integratif berfokus pada Tumbuh Kembang Sehat & Ceria.',
+            'image' => asset('images/units/paud.jpg'),
+        ],
+        'tk' => [
+            'label' => 'Taman Kanak-Kanak',
+            'desc' => 'Stimulasi Perkembangan Motorik, Karakter Beriman, dan Lingkungan Bermain Ramah Anak.',
+            'image' => asset('images/units/tk.jpg'),
+        ],
+        'sd' => [
+            'label' => 'Sekolah Dasar',
+            'desc' => 'Fokus penguatan Literasi, Numerasi, dan Pembelajaran Berdiferensiasi sesuai Kurikulum Merdeka.',
+            'image' => asset('images/units/sd.jpg'),
+        ],
+        'smp' => [
+            'label' => 'Sekolah Menengah Pertama',
+            'desc' => 'Pengembangan Laboratorium Sains, Kepemimpinan Siswa, serta Iklim Lingkungan Belajar yang Inklusif.',
+            'image' => asset('images/units/smp.jpg'),
+        ],
+        'sma' => [
+            'label' => 'Sekolah Menengah Atas',
+            'desc' => 'Kesiapan Riset Akademik, Prestasi Unggulan Nasional, dan Budaya Refleksi Pendidik Berkelanjutan.',
+            'image' => asset('images/units/sma.jpg'),
+        ],
+    ];
+
+    $carouselUnits = collect($jenjangSummaries)->map(function (array $summary) use ($unitMeta): array {
+        $key = $summary['key'];
+        $meta = $unitMeta[$key] ?? [
+            'label' => $summary['full_name'],
+            'desc' => 'Unit pendidikan di bawah naungan Sistem Akreditasi Internal.',
+            'image' => asset('images/logo-putra-harapan.png'),
+        ];
+
+        $latestTotal = $summary['latest_total_docs'] ?? $summary['total_docs'];
+        $latestValid = $summary['latest_valid_docs'] ?? $summary['valid_docs'];
+        $latestPct = $summary['latest_completion_pct'] ?? $summary['completion_pct'];
+
+        $docsLabel = $latestTotal > 0
+            ? $latestPct . '% Siap (' . $latestValid . '/' . $latestTotal . ' Valid)'
+            : '0% (Belum Ada Berkas)';
+
+        return [
+            'code' => $summary['label'],
+            'name' => $summary['full_name'],
+            'scope' => $summary['scope_label'],
+            'grade' => $summary['predicted_grade'],
+            'has_simulation' => (bool) ($summary['has_simulation'] ?? false),
+            'has_docs' => $latestTotal > 0,
+            'score' => $summary['avg_score'] > 0 ? number_format((float) $summary['avg_score'], 1) : '-',
+            'docs' => $docsLabel,
+            'desc' => $meta['desc'],
+            'npsn' => $summary['npsn'] ?? '-',
+            'image' => $meta['image'],
+            'label' => $meta['label'],
+        ];
+    })->values();
 @endphp
 
 @section('content')
@@ -208,14 +273,7 @@
     <section class="editorial-hero border border-[#DCE5F6] overflow-hidden"
              x-data="{
                  currentUnit: 0,
-                 units: [
-                     { code: 'TPA', name: 'TPA Putra Harapan', scope: 'PAUD', grade: 'A (Unggul)', score: '89.6', docs: '85% Siap', color: '#2563EB', desc: 'Taman Penitipan Anak dengan Standar Pengasuhan Kasih Sayang & Nutrisi Tumbuh Kembang Optimal.', npsn: '20206006', image: '{{ asset('images/units/tpa.jpg') }}', label: 'Taman Penitipan Anak' },
-                     { code: 'PAUD', name: 'PAUD Putra Harapan', scope: 'PAUD', grade: 'A (Unggul)', score: '90.5', docs: '88% Siap', color: '#1B4CB8', desc: 'Pendidikan Anak Usia Dini Holistik Integratif berfokus pada Tumbuh Kembang Sehat & Ceria.', npsn: '20205005', image: '{{ asset('images/units/paud.jpg') }}', label: 'Pendidikan Anak Usia Dini' },
-                     { code: 'TK', name: 'TK Putra Harapan', scope: 'PAUD', grade: 'A (Unggul)', score: '92.0', docs: '90% Siap', color: '#2563EB', desc: 'Stimulasi Perkembangan Motorik, Karakter Beriman, dan Lingkungan Bermain Ramah Anak.', npsn: '20204004', image: '{{ asset('images/units/tk.jpg') }}', label: 'Taman Kanak-Kanak' },
-                     { code: 'SD', name: 'SD Putra Harapan', scope: 'DASMEN', grade: 'A (Unggul)', score: '93.4', docs: '100% Siap', color: '#0F327F', desc: 'Fokus penguatan Literasi, Numerasi, dan Pembelajaran Berdiferensiasi sesuai Kurikulum Merdeka.', npsn: '20201001', image: '{{ asset('images/units/sd.jpg') }}', label: 'Sekolah Dasar' },
-                     { code: 'SMP', name: 'SMP Putra Harapan', scope: 'DASMEN', grade: 'A (Unggul)', score: '91.8', docs: '95% Siap', color: '#1B4CB8', desc: 'Pengembangan Laboratorium Sains, Kepemimpinan Siswa, serta Iklim Lingkungan Belajar yang Inklusif.', npsn: '20202002', image: '{{ asset('images/units/smp.jpg') }}', label: 'Sekolah Menengah Pertama' },
-                     { code: 'SMA', name: 'SMA Putra Harapan', scope: 'DASMEN', grade: 'A (Unggul)', score: '94.2', docs: '98% Siap', color: '#051847', desc: 'Kesiapan Riset Akademik, Prestasi Unggulan Nasional, dan Budaya Refleksi Pendidik Berkelanjutan.', npsn: '20203003', image: '{{ asset('images/units/sma.jpg') }}', label: 'Sekolah Menengah Atas' }
-                 ],
+                 units: @js($carouselUnits),
                  timer: null,
                  startTimer() {
                      this.stopTimer();
@@ -251,7 +309,7 @@
                         </span>
                         <div class="flex items-center gap-2 text-xs text-[#C9DCFE]/80 font-mono">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <span x-text="'0' + (currentUnit + 1) + ' / 06'"></span>
+                            <span x-text="String(currentUnit + 1).padStart(2, '0') + ' / ' + String(units.length).padStart(2, '0')"></span>
                         </div>
                     </div>
 
@@ -269,12 +327,16 @@
                         <div class="dotted-leader-row">
                             <span class="text-[#C9DCFE]/75 font-medium shrink-0">Estimasi Predikat SAW</span>
                             <span class="dotted-leader border-[#8DB2FA]/30"></span>
-                            <span class="font-bold text-[#C9DCFE] shrink-0" x-text="units[currentUnit].grade"></span>
+                            <span class="font-bold shrink-0"
+                                  :class="units[currentUnit].has_simulation ? 'text-[#C9DCFE]' : 'text-slate-400'"
+                                  x-text="units[currentUnit].grade"></span>
                         </div>
                         <div class="dotted-leader-row">
                             <span class="text-[#C9DCFE]/75 font-medium shrink-0">Kelengkapan Bukti Fisik</span>
                             <span class="dotted-leader border-[#8DB2FA]/30"></span>
-                            <span class="font-bold text-emerald-300 shrink-0" x-text="units[currentUnit].docs"></span>
+                            <span class="font-bold shrink-0"
+                                  :class="units[currentUnit].has_docs ? 'text-emerald-300' : 'text-slate-400'"
+                                  x-text="units[currentUnit].docs"></span>
                         </div>
                         <div class="dotted-leader-row">
                             <span class="text-[#C9DCFE]/75 font-medium shrink-0">Nomor Pokok Sekolah (NPSN)</span>
@@ -337,7 +399,8 @@
                             <div class="pt-2 flex items-center justify-center gap-2">
                                 <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]"
                                       x-text="'NPSN: ' + units[currentUnit].npsn"></span>
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold border"
+                                      :class="units[currentUnit].has_simulation ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'"
                                       x-text="'Predikat: ' + units[currentUnit].grade"></span>
                             </div>
                         </div>

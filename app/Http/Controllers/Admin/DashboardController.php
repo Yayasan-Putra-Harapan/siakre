@@ -6,6 +6,7 @@ use App\Enums\DocumentStatus;
 use App\Enums\Jenjang;
 use App\Http\Controllers\Controller;
 use App\Models\AccreditationDocument;
+use App\Models\AccreditationPrediction;
 use App\Models\AssessmentRegulation;
 use App\Models\SchoolUnit;
 use App\Models\User;
@@ -65,13 +66,31 @@ class DashboardController extends Controller
 
             $activeReg = AssessmentRegulation::activeForJenjang($jenjang->value);
 
-            $predictedGrade = 'Belum Ada Data';
-            $gradeColor = 'text-slate-500 bg-slate-100 border-slate-200';
+            $latestPrediction = AccreditationPrediction::active()
+                ->submittedToAdmin()
+                ->where('jenjang', $jenjang->value)
+                ->whereNotNull('calculated_at')
+                ->latest('calculated_at')
+                ->first();
 
-            if ($count > 0 && $roundedScore > 0) {
+            $predictedGrade = 'Belum Simulasi';
+            $gradeColor = 'text-slate-500 bg-slate-100 border-slate-200';
+            $sawScore = null;
+            $latestTotalDocs = $count;
+            $latestValidDocs = $valid;
+
+            if ($latestPrediction !== null && filled($latestPrediction->predicted_grade)) {
+                $predictedGrade = (string) $latestPrediction->predicted_grade;
+                $sawScore = $latestPrediction->final_score !== null ? round((float) $latestPrediction->final_score, 1) : null;
+                $gradeColor = AssessmentRegulation::predictGrade((float) ($latestPrediction->final_score ?? 0), $activeReg)['badge']
+                    ?? 'text-slate-500 bg-slate-100 border-slate-200';
+                $latestTotalDocs = $latestPrediction->documents()->count();
+                $latestValidDocs = $latestPrediction->documents()->where('status', DocumentStatus::Valid)->count();
+            } elseif ($count > 0 && $roundedScore > 0) {
                 $prediction = AssessmentRegulation::predictGrade($roundedScore, $activeReg);
                 $predictedGrade = $prediction['label'];
                 $gradeColor = $prediction['badge'];
+                $sawScore = $roundedScore;
             }
 
             $unitRecord = $syncedUnits->get($jenjang->value);
@@ -80,6 +99,7 @@ class DashboardController extends Controller
                 'key' => $jenjang->value,
                 'label' => $unitRecord?->displayCode() ?: $jenjang->label(),
                 'full_name' => $unitRecord?->displayName() ?: $jenjang->displayUnitName(),
+                'npsn' => $unitRecord?->npsn ?: '-',
                 'scope_label' => $jenjang->regulationScope()->label(),
                 'scope_badge' => $jenjang->regulationScope()->badgeClasses(),
                 'enum' => $jenjang,
@@ -89,9 +109,13 @@ class DashboardController extends Controller
                 'valid_docs' => $valid,
                 'pending_docs' => $pending,
                 'revision_docs' => $revision,
-                'avg_score' => $roundedScore,
+                'latest_total_docs' => $latestTotalDocs,
+                'latest_valid_docs' => $latestValidDocs,
+                'latest_completion_pct' => $latestTotalDocs > 0 ? (int) min(100, round(($latestValidDocs / max(1, $latestTotalDocs)) * 100)) : 0,
+                'avg_score' => $sawScore ?? $roundedScore,
                 'predicted_grade' => $predictedGrade,
                 'grade_color' => $gradeColor,
+                'has_simulation' => $predictedGrade !== 'Belum Simulasi',
                 'active_regulation' => $activeReg?->regulation_number ?? $activeReg?->title,
                 'completion_pct' => $count > 0 ? (int) min(100, round(($valid / max(1, $count)) * 100)) : 0,
             ];

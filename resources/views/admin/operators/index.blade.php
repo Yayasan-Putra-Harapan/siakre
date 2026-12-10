@@ -57,7 +57,6 @@
                     <span class="w-2 h-2 rounded-full bg-[#2563EB] animate-pulse"></span>
                     {{ ($mdmEnabled ?? false) ? 'Terhubung ke Master Data Yayasan' : 'Pusat Tata Kelola & Delegasi Personil' }}
                 </span>
-                <span class="text-xs text-slate-400 font-mono">{{ $schoolUnits->count() }} Satuan Pendidikan &bull; {{ $operators->total() }} Akun</span>
             </div>
 
             <h1 class="text-2xl sm:text-3xl font-extrabold text-[#051847] leading-tight tracking-tight">
@@ -66,7 +65,7 @@
 
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
                 @if ($mdmEnabled ?? false)
-                    Kelola penugasan Operator SISPENA dari akun pegawai aktif <strong>Master Data Yayasan</strong> untuk 6 satuan pendidikan terakreditasi (TPA, PAUD, TK, SD, SMP, SMA).
+                    Kelola penugasan Operator SISPENA dari akun pegawai aktif Master Data Yayasan untuk 6 satuan pendidikan terakreditasi (TPA, PAUD, TK, SD, SMP, SMA).
                 @else
                     Kelola delegasi penanggung jawab akreditasi untuk 6 satuan pendidikan Yayasan Putra Harapan (TPA, PAUD, TK, SD, SMP, SMA). Gunakan <strong>Serah Terima PJ</strong> bila terjadi pergantian operator agar berkas unit tetap aman.
                 @endif

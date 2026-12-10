@@ -49,20 +49,20 @@
         </svg>
     </button>
 
-    <!-- Refined Institutional Footer -->
-    <footer class="mt-auto border-t border-[#DCE5F6] bg-white/85 backdrop-blur-xs py-7 text-xs text-slate-500">
-        <div class="w-full px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+    <!-- Clean Minimal Footer -->
+    <footer class="mt-auto border-t border-slate-200/80 bg-white py-6 text-xs text-slate-500">
+        <div class="w-full px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
             <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-xl bg-[#EEF4FF] p-1 border border-[#C9DCFE] shrink-0">
-                    <img src="{{ asset('images/logo-putra-harapan.png') }}" alt="Logo" class="w-full h-full object-contain">
+                <div class="w-8 h-8 rounded-lg bg-white p-1 border border-slate-200 shrink-0 flex items-center justify-center overflow-hidden">
+                    <img src="{{ asset('images/logo-putra-harapan.png') }}" alt="Logo Putra Harapan" class="w-full h-full object-contain">
                 </div>
                 <div>
-                    <p class="font-bold text-[#051847] tracking-tight">SIAKRE &mdash; Yayasan Putra Harapan</p>
-                    <p class="text-[11px] text-slate-500">Lembaga Pengembangan Anak (TPA, PAUD, TK, SD, SMP, SMA)</p>
+                    <p class="font-bold text-slate-900">SIAKRE &mdash; Admin Putra Harapan</p>
+                    <p class="text-[11px] text-slate-400">Portal Akreditasi &amp; Arsip Sekolah</p>
                 </div>
             </div>
-            <p class="font-normal text-slate-400 text-[11px]">
-                Sistem Pengarsipan Dokumen &amp; Prediksi Akreditasi SAW BAN-PDM &bull; &copy; {{ date('Y') }}
+            <p class="text-[11px] text-slate-400">
+                Yayasan Putra Harapan &bull; &copy; {{ date('Y') }}
             </p>
         </div>
     </footer>

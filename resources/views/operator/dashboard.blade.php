@@ -40,9 +40,6 @@
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                     Portal Akreditasi {{ $opUnitBadge }}
                 </h1>
-                <p class="text-xs sm:text-sm text-slate-500">
-                    Simpan dokumen sekolah dan hitung perkiraan nilai akreditasi dengan mudah.
-                </p>
             </div>
         </div>
 

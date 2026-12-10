@@ -74,9 +74,6 @@
                 <span>&larr;</span>
                 <span>Kembali</span>
             </a>
-            <span class="text-xs text-slate-600">
-                Gunakan tombol Cetak lalu pilih <strong>Save as PDF / Simpan sebagai PDF</strong>.
-            </span>
         </div>
 
         <button type="button"

@@ -450,7 +450,10 @@ class OperatorController extends Controller
                     if (! empty($previousUserIds)) {
                         User::whereIn('id', $previousUserIds)
                             ->where('school_unit_id', $unit->id)
-                            ->update(['school_unit_id' => null]);
+                            ->update([
+                                'school_unit_id' => null,
+                                'invite_claimed_at' => null,
+                            ]);
 
                         OperatorInvitation::whereIn('user_id', $previousUserIds)
                             ->whereNull('claimed_at')
@@ -629,6 +632,7 @@ class OperatorController extends Controller
                 $operator->update([
                     'role' => UserRole::YayasanStaff,
                     'school_unit_id' => null,
+                    'invite_claimed_at' => null,
                 ]);
 
                 $this->invitationService->revokeActiveForUser($operator);
@@ -676,6 +680,11 @@ class OperatorController extends Controller
         $unit = SchoolUnit::resolveForJenjang($jenjang, null, $validated['npsn'] ?? null);
         $isActive = $request->boolean('is_active', true);
         $revokePrevious = ($validated['assignment_action'] ?? 'add') === 'replace';
+        $wasInactiveOperator = ! $employee->isOperator() || ! $employee->hasActiveOperatorAccess();
+
+        if ($wasInactiveOperator && $employee->invite_claimed_at !== null) {
+            $employee->forceFill(['invite_claimed_at' => null])->save();
+        }
 
         $assignment = $this->syncService->assignMdmEmployeeToUnit(
             $employee,

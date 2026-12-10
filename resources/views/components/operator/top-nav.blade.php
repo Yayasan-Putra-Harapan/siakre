@@ -28,7 +28,7 @@
                         </span>
                     </div>
                     <p class="text-[11px] font-medium text-slate-500 leading-none mt-1 truncate max-w-[150px] sm:max-w-[220px]">
-                        {{ $opSchoolName ?? ($opUser->school_name ?: 'Putra Harapan') }}
+                        Sistem Akreditasi Internal
                     </p>
                 </div>
             </a>

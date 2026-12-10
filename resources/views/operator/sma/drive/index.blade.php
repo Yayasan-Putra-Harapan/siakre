@@ -27,7 +27,7 @@
                 Drive Arsip Sekolah
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                Tempat menyimpan dokumen pribadi {{ $opSchoolName }}. File di sini aman dan hanya terlihat oleh sekolah Anda.
+                Tempat menyimpan dokumen pribadi {{ $opSchoolName }}.
             </p>
             <div class="flex flex-wrap items-center gap-4 pt-1 text-xs font-semibold text-slate-600">
                 <span><strong class="text-slate-900">{{ $totalFolders }}</strong> Folder</span>

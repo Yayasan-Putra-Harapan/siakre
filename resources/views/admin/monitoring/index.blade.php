@@ -6,14 +6,13 @@
 @section('content')
     <div class="space-y-6">
         <!-- Clean Full-Width Audit Header Card -->
-        <section class="modern-card p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div class="space-y-3 flex-1 min-w-0">
+        <section class="modern-card p-6 sm:p-8">
+            <div class="space-y-3">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]">
                         <span class="w-2 h-2 rounded-full bg-[#2563EB] animate-pulse"></span>
                         Konsol Audit Bukti Fisik &amp; SAW
                     </span>
-                    <span class="text-xs text-slate-400 font-mono">{{ $statusCounts['total'] }} Total Berkas Prediksi</span>
                 </div>
 
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-[#051847] leading-tight tracking-tight">
@@ -21,7 +20,7 @@
                 </h1>
 
                 <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-                    Pusat pemeriksaan bukti fisik akreditasi dari 6 satuan pendidikan Yayasan Putra Harapan. Hanya berkas berstatus <strong>Valid</strong> yang dihitung sebagai pendukung kesiapan akreditasi unit.
+                    Pusat pemeriksaan bukti fisik akreditasi dari 6 satuan pendidikan Yayasan Putra Harapan. Hanya berkas berstatus Valid yang dihitung sebagai pendukung kesiapan akreditasi unit.
                 </p>
 
                 <!-- Real-Time Verification Progress Bar -->
@@ -38,19 +37,6 @@
                              style="width: {{ $validPercentage }}%;"></div>
                     </div>
                 </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-3 shrink-0">
-                <a href="{{ route('admin.monitoring.index', ['status' => 'menunggu']) }}"
-                   class="btn-sheen inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1B4CB8] to-[#2563EB] hover:from-[#0F327F] hover:to-[#1B4CB8] text-white font-bold text-xs shadow-md shadow-[#2563EB]/25 transition hover:-translate-y-0.5 duration-200">
-                    <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
-                    <span>Prioritas: {{ $statusCounts['menunggu'] }} Berkas Menunggu</span>
-                </a>
-
-                <a href="{{ route('admin.monitoring.index', ['status' => 'revisi']) }}"
-                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#C9DCFE] bg-[#EEF4FF]/70 hover:bg-[#C9DCFE]/45 text-rose-700 font-semibold text-xs shadow-2xs transition hover:-translate-y-0.5 duration-200">
-                    <span>Lihat {{ $statusCounts['revisi'] }} Perlu Revisi &rarr;</span>
-                </a>
             </div>
         </section>
 
@@ -211,7 +197,7 @@
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
-                        <span>Sesi Pengiriman Satuan (per Tanggal &amp; ID)</span>
+                        <span>Sesi Pengiriman Satuan</span>
                         <span class="px-1.5 py-0.2 rounded-full text-[10px]" :class="viewTab === 'sessions' ? 'bg-white/20 text-white' : 'bg-[#F5F8FE] text-slate-600'">
                             {{ $predictions->total() }}
                         </span>
@@ -230,10 +216,6 @@
                         </span>
                     </button>
                 </div>
-
-                <span class="text-xs text-slate-500 font-mono">
-                    Diurutkan dari Terbaru &rarr; Terlama
-                </span>
             </div>
 
             <!-- TAB 1: Sesi Pengiriman Satuan Pendidikan per Tanggal & ID (Tampilan Utama yang Diminta User) -->

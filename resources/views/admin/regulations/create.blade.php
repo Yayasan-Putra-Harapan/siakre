@@ -30,6 +30,8 @@
     <div class="w-full"
          x-data="{
              inputMode: '{{ old('input_mode', 'upload') }}',
+             activeUploadHelp: null,
+             showManualWeightHelp: false,
              components: @js($initialManualComponents),
              get totalManualCriteria() {
                  return this.components.reduce((sum, c) => sum + ((c.criteria || []).length), 0);
@@ -399,7 +401,6 @@
 
         <x-admin.page-header
             title="Buat / Upload Peraturan Penilaian BAN-PDM"
-            subtitle="Pilih jenjang target (PAUD atau DASMEN) dan tentukan cara penyusunan pedoman (Otomatis dari Dokumen BAN-PDM atau Input Manual). Kedua cara akan bermuara ke halaman Review sebelum disahkan."
             :backUrl="route('admin.regulations.index')"
             backLabel="Kembali ke Daftar Peraturan" />
 
@@ -411,7 +412,6 @@
                 <div>
                     <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Langkah 1</span>
                     <h2 class="text-base sm:text-lg font-bold text-slate-900">Pilih Jenjang Pendidikan Sasaran</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Setiap kategori hanya memperbolehkan 1 aturan pedoman BAN-PDM yang aktif dalam satu waktu.</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -522,7 +522,6 @@
                 <div>
                     <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Langkah 3</span>
                     <h2 class="text-base sm:text-lg font-bold text-slate-900">Pilih Metode Penyusunan Kriteria &amp; Pembobotan SAW</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Pilih salah satu metode di bawah. Kedua cara akan diarahkan ke halaman <strong>Review &amp; Edit</strong> terlebih dahulu sebelum disahkan.</p>
                 </div>
 
                 <input type="hidden" name="input_mode" :value="inputMode">
@@ -572,12 +571,81 @@
 
                 <!-- MODE 1: UPLOAD DOKUMEN BAN-PDM OTOMATIS -->
                 <div x-show="inputMode === 'upload'" x-transition class="space-y-4">
-                    <div class="p-4 rounded-xl bg-[#EEF4FF]/60 border border-[#C9DCFE] text-xs text-slate-700 space-y-1.5 leading-relaxed">
-                        <p class="font-bold text-[#051847]">Cara Kerja Pembacaan Otomatis Dokumen BAN-PDM (Termasuk IA 2024):</p>
-                        <ul class="list-disc list-inside space-y-1 text-slate-600">
-                            <li>Sistem otomatis mengekstrak <strong>Komponen</strong>, <strong>Butir / Kriteria (C1&ndash;C14)</strong>, <strong>Sub-indikator</strong> (dibatasi maksimal 5 pertanyaan evaluasi per butir untuk efisiensi, dan tetap dapat ditambah/dikurang manual oleh Admin di tahap Review), serta syarat bukti (<strong>E. Bukti</strong>) dari PDF/DOCX/TXT BAN-PDM.</li>
-                            <li>Jika bobot SAW resmi tercantum di dokumen, nilai bobot langsung terisi. Jika <strong>tidak terdapat bobot resmi</strong> (seperti IA 2024), sistem otomatis menerapkan pembobotan merata <strong>Equal Weighting</strong> (<code class="bg-white px-1 rounded border border-slate-200">W_j = 1 / N</code>) yang tetap dapat diedit di Review.</li>
-                            <li>Setiap pertanyaan menggunakan skala penilaian <strong>1 (Kurang) &ndash; 4 (Sangat Baik)</strong> sesuai rumus SAW <code class="bg-white px-1 rounded border border-slate-200">r_ij = X_ij / 4</code>.</li>
+                    <div class="p-4 rounded-xl bg-[#EEF4FF]/60 border border-[#C9DCFE] text-xs text-slate-700 space-y-2 leading-relaxed">
+                        <p class="font-bold text-[#051847]">Cara Kerja Pembacaan Otomatis Dokumen BAN-PDM:</p>
+
+                        <ul class="space-y-1.5 text-slate-600">
+                            <!-- Poin 1 -->
+                            <li>
+                                <div class="flex items-center gap-2">
+                                    <span>&bull; Sistem otomatis mengekstrak dokumen BAN-PDM.</span>
+                                    <button type="button"
+                                            @click="activeUploadHelp = activeUploadHelp === 'extract' ? null : 'extract'"
+                                            :aria-expanded="(activeUploadHelp === 'extract').toString()"
+                                            title="Lihat detail bagian yang diekstrak"
+                                            class="inline-flex items-center justify-center w-5 h-5 rounded-full border text-[11px] font-extrabold transition cursor-pointer shrink-0"
+                                            :class="activeUploadHelp === 'extract'
+                                                ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-2xs'
+                                                : 'bg-white text-[#1B4CB8] border-[#C9DCFE] hover:bg-[#C9DCFE]/70'">
+                                        ?
+                                    </button>
+                                </div>
+                                <div x-show="activeUploadHelp === 'extract'"
+                                     x-transition
+                                     @click.outside="if (activeUploadHelp === 'extract') activeUploadHelp = null"
+                                     style="display: none;"
+                                     class="mt-1.5 ml-3 p-2.5 rounded-lg bg-white border border-[#C9DCFE] text-xs text-slate-600 shadow-2xs">
+                                    Bagian yang diekstrak meliputi Komponen, Butir / Kriteria, Sub-indikator, serta syarat bukti (E. Bukti) dari PDF/DOCX/TXT BAN-PDM.
+                                </div>
+                            </li>
+
+                            <!-- Poin 2 -->
+                            <li>
+                                <div class="flex items-center gap-2">
+                                    <span>&bull; Bobot SAW otomatis menyesuaikan isi dokumen.</span>
+                                    <button type="button"
+                                            @click="activeUploadHelp = activeUploadHelp === 'weight' ? null : 'weight'"
+                                            :aria-expanded="(activeUploadHelp === 'weight').toString()"
+                                            title="Lihat detail pembobotan SAW"
+                                            class="inline-flex items-center justify-center w-5 h-5 rounded-full border text-[11px] font-extrabold transition cursor-pointer shrink-0"
+                                            :class="activeUploadHelp === 'weight'
+                                                ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-2xs'
+                                                : 'bg-white text-[#1B4CB8] border-[#C9DCFE] hover:bg-[#C9DCFE]/70'">
+                                        ?
+                                    </button>
+                                </div>
+                                <div x-show="activeUploadHelp === 'weight'"
+                                     x-transition
+                                     @click.outside="if (activeUploadHelp === 'weight') activeUploadHelp = null"
+                                     style="display: none;"
+                                     class="mt-1.5 ml-3 p-2.5 rounded-lg bg-white border border-[#C9DCFE] text-xs text-slate-600 shadow-2xs">
+                                    Jika bobot SAW resmi tercantum di dokumen, nilai bobot langsung terisi. Jika tidak terdapat bobot resmi, sistem otomatis menerapkan pembobotan merata Equal Weighting (<code class="bg-[#F5F8FE] px-1 rounded border border-[#DCE5F6] font-mono text-[11px]">W_j = 1 / N</code>) yang tetap dapat diedit di Review.
+                                </div>
+                            </li>
+
+                            <!-- Poin 3 -->
+                            <li>
+                                <div class="flex items-center gap-2">
+                                    <span>&bull; Setiap pertanyaan menggunakan skala penilaian 1&ndash;4.</span>
+                                    <button type="button"
+                                            @click="activeUploadHelp = activeUploadHelp === 'scale' ? null : 'scale'"
+                                            :aria-expanded="(activeUploadHelp === 'scale').toString()"
+                                            title="Lihat detail skala penilaian & rumus SAW"
+                                            class="inline-flex items-center justify-center w-5 h-5 rounded-full border text-[11px] font-extrabold transition cursor-pointer shrink-0"
+                                            :class="activeUploadHelp === 'scale'
+                                                ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-2xs'
+                                                : 'bg-white text-[#1B4CB8] border-[#C9DCFE] hover:bg-[#C9DCFE]/70'">
+                                        ?
+                                    </button>
+                                </div>
+                                <div x-show="activeUploadHelp === 'scale'"
+                                     x-transition
+                                     @click.outside="if (activeUploadHelp === 'scale') activeUploadHelp = null"
+                                     style="display: none;"
+                                     class="mt-1.5 ml-3 p-2.5 rounded-lg bg-white border border-[#C9DCFE] text-xs text-slate-600 shadow-2xs">
+                                    Skala penilaian 1 (Kurang) &ndash; 4 (Sangat Baik) sesuai rumus normalisasi SAW <code class="bg-[#F5F8FE] px-1 rounded border border-[#DCE5F6] font-mono text-[11px]">r_ij = X_ij / 4</code>.
+                                </div>
+                            </li>
                         </ul>
                     </div>
 
@@ -737,8 +805,37 @@
                 <div x-show="inputMode === 'manual'" x-transition class="space-y-4" style="display: none;">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-200">
                         <div>
-                            <h3 class="text-xs sm:text-sm font-bold text-slate-900">Builder Komponen, Kriteria &amp; Bobot SAW Manual</h3>
-                            <p class="text-xs text-slate-500">Isi bobot SAW per kriteria (<code class="text-slate-800">W_j</code>) atau gunakan Equal Weighting otomatis (<code class="text-slate-800">1/N</code>).</p>
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-xs sm:text-sm font-bold text-slate-900">Builder Komponen, Kriteria &amp; Bobot SAW Manual</h3>
+                                <button type="button"
+                                        @click="showManualWeightHelp = !showManualWeightHelp"
+                                        :aria-expanded="showManualWeightHelp.toString()"
+                                        title="Lihat petunjuk pengisian bobot SAW"
+                                        class="inline-flex items-center justify-center w-5 h-5 rounded-full border text-[11px] font-extrabold transition cursor-pointer"
+                                        :class="showManualWeightHelp
+                                            ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-2xs'
+                                            : 'bg-[#EEF4FF] text-[#1B4CB8] border-[#C9DCFE] hover:bg-[#C9DCFE]/70'">
+                                    ?
+                                </button>
+                            </div>
+
+                            <div x-show="showManualWeightHelp"
+                                 x-transition
+                                 @click.outside="showManualWeightHelp = false"
+                                 style="display: none;"
+                                 class="mt-2.5 p-3 rounded-xl bg-[#F5F8FE] border border-[#C9DCFE] text-xs text-slate-700 space-y-1 max-w-lg shadow-2xs">
+                                <div class="flex items-center justify-between gap-2 pb-1 border-b border-[#DCE5F6]">
+                                    <span class="font-bold text-[#051847]">Petunjuk Pembobotan SAW</span>
+                                    <button type="button"
+                                            @click="showManualWeightHelp = false"
+                                            class="text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer">
+                                        Tutup &times;
+                                    </button>
+                                </div>
+                                <p>
+                                    Isi bobot SAW per kriteria (<code class="bg-white px-1.5 py-0.5 rounded border border-[#C9DCFE] text-[#051847] font-mono text-[11px]">W_j</code>) atau gunakan Equal Weighting otomatis (<code class="bg-white px-1.5 py-0.5 rounded border border-[#C9DCFE] text-[#051847] font-mono text-[11px]">1/N</code>).
+                                </p>
+                            </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <button type="button"

@@ -12,7 +12,7 @@
                     <span class="font-bold text-sm text-slate-900 tracking-tight">SIAKRE</span>
                     <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-600 text-white uppercase">Admin</span>
                 </div>
-                <span class="block text-[10px] text-slate-500 leading-none truncate">Putra Harapan</span>
+                <span class="block text-[10px] text-slate-500 leading-none truncate">Sistem Akreditasi Internal</span>
             </div>
         </a>
 

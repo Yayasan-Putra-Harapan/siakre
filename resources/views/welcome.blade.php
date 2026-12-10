@@ -19,12 +19,12 @@
             'color' => $theme['primary'],
             'img' => asset('images/units/' . strtolower($unit->value) . '.jpg'),
             'description' => match ($unit) {
-                Jenjang::Tpa => 'Ruang arsip bukti layanan pengasuhan dan persiapan akreditasi BAN-PDM lingkup PAUD.',
-                Jenjang::Paud => 'Penyimpanan dokumen pembelajaran usia dini & simulasi penilaian BAN-PDM lingkup PAUD.',
-                Jenjang::Tk => 'Penataan berkas administrasi TK dan simulasi skor akreditasi BAN-PDM lingkup PAUD.',
-                Jenjang::Sd => 'Arsip terstruktur dokumen mutu SD & simulasi akreditasi BAN-PDM lingkup DASMEN.',
-                Jenjang::Smp => 'Pengarsipan bukti sekolah SMP & proyeksi kesiapan akreditasi BAN-PDM DASMEN.',
-                Jenjang::Sma => 'Pengelolaan dokumen pembuktian SMA & evaluasi skor akreditasi BAN-PDM DASMEN.',
+                Jenjang::Tpa  => 'Taman Penitipan Anak usia 0–6 tahun untuk layanan pengasuhan dan tumbuh kembang.',
+                Jenjang::Paud => 'Pendidikan Anak Usia Dini usia 2–4 tahun yang berfokus pada belajar sambil bermain.',
+                Jenjang::Tk   => 'Taman Kanak-Kanak usia 4–6 tahun sebagai jenjang persiapan sebelum masuk SD.',
+                Jenjang::Sd   => 'Sekolah Dasar selama 6 tahun untuk membangun fondasi ilmu dasar dan karakter.',
+                Jenjang::Smp  => 'Sekolah Menengah Pertama selama 3 tahun untuk pengembangan akademik dan minat siswa.',
+                Jenjang::Sma  => 'Sekolah Menengah Atas selama 3 tahun sebagai persiapan pendidikan tinggi dan karier.',
             },
         ];
     }
@@ -111,7 +111,7 @@
                         </span>
                     </div>
                     <p class="text-[11px] font-medium text-slate-500 leading-none mt-0.5">
-                        Lembaga Pengembangan Anak Putra Harapan
+                        Sistem Akreditasi Internal
                     </p>
                 </div>
             </a>
@@ -195,7 +195,7 @@
                                 <span class="text-[#8DB2FA] block mt-1">Yayasan Putra Harapan</span>
                             </h1>
                             <p class="text-sm sm:text-base text-slate-200 leading-relaxed max-w-2xl">
-                                <strong>SIAKRE</strong> adalah portal internal yang digunakan untuk menyimpan arsip digital tiap satuan pendidikan sekaligus mempersiapkan penilaian akreditasi <strong>BAN-PDM</strong> (metode <em>Simple Additive Weighting</em> / SAW) dari jenjang <strong>TPA hingga SMA</strong>.
+                                <strong>SIAKRE</strong> adalah portal internal yang digunakan untuk menyimpan arsip digital tiap satuan pendidikan sekaligus mempersiapkan penilaian akreditasi berdasarkan pedoman BAN-PDM dari jenjang TPA hingga SMA.
                             </p>
                         </div>
 
@@ -216,7 +216,7 @@
                             <div class="p-4 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-md space-y-1.5 hover:bg-white/15 transition">
                                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#8DB2FA]">Kolaborasi</span>
                                 <p class="text-sm font-extrabold text-white">Admin &amp; Operator</p>
-                                <p class="text-[11px] text-slate-200/90 leading-snug">Verifikasi bukti, catatan revisi, undangan akun, hingga fitur <em>Ganti PJ</em>.</p>
+                                <p class="text-[11px] text-slate-200/90 leading-snug">Verifikasi bukti documents, catatan revisi, undangan akun untuk penanggung jawab operator sekolah.</p>
                             </div>
                         </div>
 
@@ -337,9 +337,6 @@
                                         <input type="checkbox" name="remember" class="w-4 h-4 rounded border-[#B2CCFD] text-[#2563EB] focus:ring-[#2563EB]">
                                         <span>Ingat sesi saya</span>
                                     </label>
-                                    <span class="text-[11px] font-semibold text-[#1B4CB8]">
-                                        Otomatis sesuai peran akun
-                                    </span>
                                 </div>
 
                                 <button type="submit"
@@ -362,7 +359,7 @@
                             @endif
 
                             <div class="mt-5 pt-4 border-t border-[#EEF4FF] text-[11px] text-slate-500 leading-relaxed">
-                                {{ $mdmEnabled ? 'Akun pengguna tersinkronisasi dengan Master Data Yayasan Putra Harapan atau menggunakan kata sandi aktivasi undangan operator.' : 'Pengelolaan akun Admin & Operator Sekolah diatur melalui Administrator Yayasan Putra Harapan.' }}
+                                {{ $mdmEnabled ? 'Akun pengguna tersinkronisasi dengan Master Data Yayasan. ' : 'Pengelolaan akun Admin & Operator Sekolah diatur melalui Administrator Yayasan Putra Harapan.' }}
                             </div>
                         </div>
                     </div>
@@ -383,9 +380,6 @@
                             Satu Ruang Kerja untuk Arsip &amp; Simulasi Akreditasi
                         </h2>
                     </div>
-                    <p class="text-xs sm:text-sm text-slate-500 max-w-md">
-                        Pilih tab modul di bawah untuk meninjau fungsi masing-masing bagian sistem sebelum Anda login.
-                    </p>
                 </div>
 
                 <!-- Bento Row 1: Interactive Module Preview (7 cols) + Dual Capability Stack (5 cols) -->
@@ -438,15 +432,15 @@
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                                 <div class="p-3.5 rounded-xl bg-white border border-[#DCE5F6] space-y-1">
                                     <p class="font-extrabold text-[#051847]">Folder Terstruktur</p>
-                                    <p class="text-[11px] text-slate-500">Operator membuat folder kurikulum, sarpras, GTK, dan administrasi sekolah.</p>
+                                    <p class="text-[11px] text-slate-500">Kelola arsip lebih mudah per kategori sekolah.</p>
                                 </div>
                                 <div class="p-3.5 rounded-xl bg-white border border-[#DCE5F6] space-y-1">
                                     <p class="font-extrabold text-[#051847]">Pratinjau Instan</p>
-                                    <p class="text-[11px] text-slate-500">Dokumen PDF, gambar, maupun berkas Office dapat dicek langsung di browser.</p>
+                                    <p class="text-[11px] text-slate-500">Cek isi file langsung di browser tanpa perlu diunduh.</p>
                                 </div>
                                 <div class="p-3.5 rounded-xl bg-white border border-[#DCE5F6] space-y-1">
                                     <p class="font-extrabold text-[#051847]">Pakai Ulang di Simulasi</p>
-                                    <p class="text-[11px] text-slate-500">File yang sudah di Drive tinggal ditautkan ke komponen akreditasi.</p>
+                                    <p class="text-[11px] text-slate-500">File yang sudah di Drive dapat ditautkan ke komponen akreditasi.</p>
                                 </div>
                             </div>
                         </div>
@@ -471,20 +465,20 @@
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                                 <div class="p-3.5 rounded-xl bg-white border border-[#DCE5F6] space-y-1">
                                     <p class="font-extrabold text-[#1B4CB8]">Aturan Resmi Aktif</p>
-                                    <p class="text-[11px] text-slate-500">Admin mengunggah PDF atau mengisi komponen, bobot SAW, &amp; butir kriteria.</p>
+                                    <p class="text-[11px] text-slate-500">Kelola pedoman document, bobot, dan kriteria SAW.</p>
                                 </div>
                                 <div class="p-3.5 rounded-xl bg-white border border-[#DCE5F6] space-y-1">
                                     <p class="font-extrabold text-[#1B4CB8]">Upload &amp; Nilai 1&ndash;4</p>
-                                    <p class="text-[11px] text-slate-500">Operator menautkan bukti dan mengisi rating 1 (Kurang) hingga 4 (Sangat Baik).</p>
-                                </div>
+                                        <p class="text-[11px] text-slate-500">Penilaian mandiri rating 1-4 lengkap dengan bukti.</p>
+                                    </div>
                                 <div class="p-3.5 rounded-xl bg-[#051847] text-white space-y-1">
                                     <p class="font-extrabold text-[#8DB2FA]">Kalkulasi SAW Otomatis</p>
-                                    <p class="text-[11px] text-slate-200">Proyeksi nilai preferensi (V<sub>i</sub>) dan riwayat simulasi tersimpan rapi.</p>
+                                    <p class="text-[11px] text-slate-200">Hasil prediksi skor dan riwayat simulasi tersimpan rapi.</p>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Live Tab Panel 3: Monitoring & Ganti PJ -->
+                        <!-- Live Tab Panel 3: Monitoring & Ganti PJ --> 
                         <div x-show="previewTab === 'monitoring'"
                              x-transition:enter="transition ease-out duration-200"
                              x-transition:enter-start="opacity-0 translate-y-1"
@@ -504,15 +498,15 @@
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                                 <div class="p-3.5 rounded-xl bg-white border border-[#DCE5F6] space-y-1">
                                     <p class="font-extrabold text-[#051847]">Validasi Berkas</p>
-                                    <p class="text-[11px] text-slate-500">Admin memberi status <em>Valid</em> atau <em>Perlu Revisi</em> berikut catatan per dokumen.</p>
+                                    <p class="text-[11px] text-slate-500">Verifikasi dokumen lengkap dengan catatan revisi.</p>
                                 </div>
                                 <div class="p-3.5 rounded-xl bg-white border border-[#DCE5F6] space-y-1">
                                     <p class="font-extrabold text-[#051847]">Perbaikan In-Place</p>
-                                    <p class="text-[11px] text-slate-500">Operator langsung memperbarui berkas revisi di riwayat tanpa ulang dari awal.</p>
+                                    <p class="text-[11px] text-slate-500">Perbarui berkas revisi tanpa ulang dari awal.</p>
                                 </div>
                                 <div class="p-3.5 rounded-xl bg-white border border-[#DCE5F6] space-y-1">
                                     <p class="font-extrabold text-[#051847]">Multi-Operator &amp; Ganti PJ</p>
-                                    <p class="text-[11px] text-slate-500">Serah terima penanggung jawab unit tetap menjaga seluruh arsip utuh.</p>
+                                    <p class="text-[11px] text-slate-500">Ganti penanggung jawab operator tanpa hilangkan arsip.</p>
                                 </div>
                             </div>
                         </div>
@@ -720,10 +714,10 @@
 
                         <div class="p-6 space-y-5">
                             @foreach ([
-                                ['step' => 1, 'title' => 'Kelola Operator & Ganti PJ', 'desc' => 'Sinkronkan 6 lembaga & data pegawai dari Master Data Yayasan, kirim tautan undangan aktivasi operator, atau lakukan Ganti PJ saat pergantian penanggung jawab.'],
-                                ['step' => 2, 'title' => 'Susun & Sahkan Pedoman BAN-PDM', 'desc' => 'Unggah dokumen aturan penilaian (ekstraksi otomatis PDF) atau input manual komponen, bobot SAW, dan pertanyaan rating 1–4 untuk PAUD & DASMEN, lalu sahkan.'],
-                                ['step' => 3, 'title' => 'Pantau Drive Sekolah & Cek Bukti', 'desc' => 'Pantau arsip unit via Drive Sekolah (Read-Only) serta verifikasi berkas simulasi operator untuk diberi status Valid atau Perlu Revisi beserta catatan.'],
-                                ['step' => 4, 'title' => 'Evaluasi Kesiapan Akreditasi Yayasan', 'desc' => 'Pantau rekapitulasi skor prediksi SAW, kelengkapan berkas valid, dan kesiapan akreditasi seluruh unit (TPA sampai SMA) di Dashboard Utama.'],
+                                ['step' => 1, 'title' => 'Kelola Operator & Ganti PJ', 'desc' => 'Sinkronkan data pegawai, invite untuk mengaktifkaan akun operator, dan kelola pergantian Pennggung Jawab.'],
+                                ['step' => 2, 'title' => 'Susun & Sahkan Pedoman BAN-PDM', 'desc' => 'Unggah PDF aturan atau input manual komponen, bobot SAW, dan rating 1–4, lalu sahkan.'],
+                                ['step' => 3, 'title' => 'Pantau Drive Sekolah & Cek Bukti', 'desc' => 'Tinjau arsip unit dan verifikasi berkas simulasi dengan status Valid atau Perlu Revisi.'],
+                                ['step' => 4, 'title' => 'Evaluasi Kesiapan Akreditasi Yayasan', 'desc' => 'Pantau rekapitulasi skor dan kesiapan seluruh unit di Dashboard Utama.'],
                             ] as $item)
                                 <div @click="activeStepHighlight = {{ $item['step'] }}"
                                      class="relative pl-10 pb-2 border-l-2 transition cursor-pointer"
@@ -755,10 +749,10 @@
 
                         <div class="p-6 space-y-5">
                             @foreach ([
-                                ['step' => 1, 'title' => 'Masuk atau Aktivasi Tautan Undangan', 'desc' => 'Login menggunakan akun terdaftar atau klaim tautan undangan operator dari Admin Yayasan. Tampilan sistem otomatis menyesuaikan unit sekolah Anda.'],
-                                ['step' => 2, 'title' => 'Arsipkan Dokumen di Drive Sekolah', 'desc' => 'Buat folder terstruktur dan unggah dokumen bukti sekolah pada ruang penyimpanan khusus unit agar arsip aman dan mudah ditautkan.'],
-                                ['step' => 3, 'title' => 'Jalankan Simulasi Prediksi BAN-PDM', 'desc' => 'Buat sesi simulasi baru sesuai pedoman aktif (PAUD/DASMEN), lampirkan berkas atau pilih dari Drive tiap komponen, lalu isi pertanyaan nilai 1–4.'],
-                                ['step' => 4, 'title' => 'Cek Skor SAW & Perbaiki Revisi Admin', 'desc' => 'Lihat hasil nilai preferensi SAW dan predikat akreditasi. Jika ada catatan Perlu Revisi dari Admin, perbaiki dokumen langsung di Riwayat & Hasil.'],
+                                ['step' => 1, 'title' => 'Masuk atau Aktivasi Tautan Undangan', 'desc' => 'Login dengan akun terdaftar atau klaim undangan dari Admin Yayasan.'],
+                                ['step' => 2, 'title' => 'Arsipkan Dokumen di Drive Sekolah', 'desc' => 'Buat folder dan unggah bukti sekolah di ruang penyimpanan khusus unit.'],
+                                ['step' => 3, 'title' => 'Jalankan Simulasi Prediksi BAN-PDM', 'desc' => 'Pilih pedoman aktif, tautkan bukti dari Drive, lalu isi penilaian 1–4.'],
+                                ['step' => 4, 'title' => 'Cek Skor SAW & Perbaiki Revisi Admin', 'desc' => 'Pantau skor akreditasi dan perbaiki berkas revisi langsung di Riwayat & Hasil.'],
                             ] as $item)
                                 <div @click="activeStepHighlight = {{ $item['step'] }}"
                                      class="relative pl-10 pb-2 border-l-2 transition cursor-pointer"

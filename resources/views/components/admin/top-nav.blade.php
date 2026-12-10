@@ -23,7 +23,7 @@
                             Admin
                         </span>
                     </div>
-                    <p class="text-[10px] font-semibold text-slate-500 tracking-tight leading-none mt-0.5">Yayasan Putra Harapan</p>
+                    <p class="text-[10px] font-semibold text-slate-500 tracking-tight leading-none mt-0.5">Sistem Akreditasi Internal</p>
                 </div>
             </a>
         </div>
