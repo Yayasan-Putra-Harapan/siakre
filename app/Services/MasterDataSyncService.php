@@ -65,10 +65,10 @@ class MasterDataSyncService
 
         $theme = $jenjang->themeColors();
         $logoPath = match ($jenjang) {
+            Jenjang::Tpa, Jenjang::Paud, Jenjang::Tk => 'images/logo-paud-putra-harapan.png',
             Jenjang::Sd => 'images/logo-sd-putra-harapan.jpg',
             Jenjang::Smp => 'images/logo-smp-putra-harapan.jpg',
             Jenjang::Sma => 'images/logo-sma-putra-harapan.jpg',
-            default => 'images/logo-putra-harapan.png',
         };
 
         $attributes = [

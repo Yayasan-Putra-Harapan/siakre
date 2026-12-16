@@ -72,7 +72,7 @@
     </div>
 
     <footer class="text-center text-xs text-slate-400 py-3">
-        &copy; {{ date('Y') }} SIAKRE &mdash; Putra Harapan
+        &copy; {{ date('Y') }} SIAKRE &mdash; Sistem Akreditasi Internal &amp; Pengarsipan Dokumen Yayasan Putra Harapan. Hak Cipta Dilindungi.
     </footer>
 </body>
 </html>

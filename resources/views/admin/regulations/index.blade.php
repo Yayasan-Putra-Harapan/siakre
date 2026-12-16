@@ -89,10 +89,10 @@
             </div>
 
             <!-- Active DASMEN -->
-            <div class="modern-card p-5 border-l-4 border-l-[#051847] flex flex-col justify-between">
+            <div class="modern-card p-5 border-l-4 border-l-[#0284C7] flex flex-col justify-between">
                 <div>
                     <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#F5F8FE] text-[#051847] border border-[#DCE5F6]">
+                        <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD]">
                             Pedoman Aktif: DASMEN (SD, SMP, SMA)
                         </span>
                         <span class="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">

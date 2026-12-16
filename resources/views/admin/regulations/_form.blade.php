@@ -97,7 +97,6 @@
     <div class="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
         <div>
             <p class="text-xs font-bold text-slate-800 uppercase tracking-wider">Patokan Ambang Nilai Prediksi Akreditasi (SAW)</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Menentukan batas minimal skor preferensi (0&ndash;100) untuk peringkat A (Unggul), B (Baik), C (Cukup Baik), serta &lt; Min. C untuk Tidak Terakreditasi (TT).</p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">

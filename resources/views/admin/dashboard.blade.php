@@ -97,10 +97,15 @@
         $latestTotal = $summary['latest_total_docs'] ?? $summary['total_docs'];
         $latestValid = $summary['latest_valid_docs'] ?? $summary['valid_docs'];
         $latestPct = $summary['latest_completion_pct'] ?? $summary['completion_pct'];
+        $isOutdated = (bool) ($summary['is_outdated_regulation'] ?? false);
 
-        $docsLabel = $latestTotal > 0
-            ? $latestPct . '% Siap (' . $latestValid . '/' . $latestTotal . ' Valid)'
-            : '0% (Belum Ada Berkas)';
+        if ($isOutdated) {
+            $docsLabel = 'Pedoman Baru (Simulasi Ulang)';
+        } else {
+            $docsLabel = $latestTotal > 0
+                ? $latestPct . '% Siap (' . $latestValid . '/' . $latestTotal . ' Valid)'
+                : '0% (Belum Ada Berkas)';
+        }
 
         return [
             'code' => $summary['label'],
@@ -108,7 +113,8 @@
             'scope' => $summary['scope_label'],
             'grade' => $summary['predicted_grade'],
             'has_simulation' => (bool) ($summary['has_simulation'] ?? false),
-            'has_docs' => $latestTotal > 0,
+            'is_outdated' => $isOutdated,
+            'has_docs' => ! $isOutdated && $latestTotal > 0,
             'score' => $summary['avg_score'] > 0 ? number_format((float) $summary['avg_score'], 1) : '-',
             'docs' => $docsLabel,
             'desc' => $meta['desc'],
@@ -117,13 +123,82 @@
             'label' => $meta['label'],
         ];
     })->values();
+
+    $rankingUnits = collect($jenjangSummaries)
+        ->map(function (array $summary): array {
+            $hasSim = (bool) ($summary['has_simulation'] ?? false);
+            $isOutdated = (bool) ($summary['is_outdated_regulation'] ?? false);
+            $scoreExact = (float) ($summary['saw_score_exact'] ?? $summary['avg_score'] ?? 0);
+            $latestTotal = (int) ($summary['latest_total_docs'] ?? $summary['total_docs'] ?? 0);
+            $latestValid = (int) ($summary['latest_valid_docs'] ?? $summary['valid_docs'] ?? 0);
+            $latestPending = (int) ($summary['latest_pending_docs'] ?? $summary['pending_docs'] ?? 0);
+            $latestRevision = (int) ($summary['latest_revision_docs'] ?? $summary['revision_docs'] ?? 0);
+            $latestPct = (int) ($summary['latest_completion_pct'] ?? $summary['completion_pct'] ?? 0);
+            $scopeKey = $summary['scope_key'] ?? 'dasmen';
+            $outdatedScore = $summary['outdated_score'] ?? null;
+
+            return [
+                'key' => $summary['key'],
+                'sort_order' => (int) ($summary['sort_order'] ?? 99),
+                'code' => $summary['label'],
+                'full_name' => $summary['full_name'],
+                'scope_key' => $scopeKey,
+                'scope_label' => $summary['scope_label'],
+                'scope_badge' => $scopeKey === 'paud'
+                    ? 'bg-[#EEF4FF] text-[#2563EB] border-[#B2CCFD]'
+                    : 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]',
+                'has_simulation' => $hasSim,
+                'is_outdated' => $isOutdated,
+                'outdated_reg_title' => $summary['outdated_regulation_title'] ?? 'Pedoman Lama',
+                'outdated_score_display' => $outdatedScore !== null ? number_format((float) $outdatedScore, 1) . '%' : '-',
+                'active_regulation' => $summary['active_regulation'] ?? null,
+                'score_exact' => $scoreExact,
+                'score_display' => $hasSim && $scoreExact > 0 ? number_format($scoreExact, 1) . '%' : '-',
+                'bar_pct' => $hasSim ? (int) min(100, max(4, round($scoreExact))) : 0,
+                'predicted_grade' => $summary['predicted_grade'],
+                'grade_color' => $summary['grade_color'],
+                'valid_docs' => $latestValid,
+                'total_docs' => $latestTotal,
+                'pending_docs' => $latestPending,
+                'revision_docs' => $latestRevision,
+                'completion_pct' => $latestPct,
+                'calculated_human' => $summary['latest_calculated_human'] ?? null,
+                'detail_url' => $summary['detail_url'] ?? route('admin.monitoring.index', ['jenjang' => $summary['key']]),
+            ];
+        })
+        ->values()
+        ->all();
+
+    usort($rankingUnits, static function (array $a, array $b): int {
+        if ($a['has_simulation'] !== $b['has_simulation']) {
+            return $a['has_simulation'] ? -1 : 1;
+        }
+        if ($a['has_simulation']) {
+            if (abs($a['score_exact'] - $b['score_exact']) > 0.0001) {
+                return $b['score_exact'] <=> $a['score_exact'];
+            }
+            if ($a['completion_pct'] !== $b['completion_pct']) {
+                return $b['completion_pct'] <=> $a['completion_pct'];
+            }
+            if ($a['valid_docs'] !== $b['valid_docs']) {
+                return $b['valid_docs'] <=> $a['valid_docs'];
+            }
+        } elseif ($a['is_outdated'] !== $b['is_outdated']) {
+            return $a['is_outdated'] ? -1 : 1;
+        }
+
+        return $a['sort_order'] <=> $b['sort_order'];
+    });
 @endphp
 
 @section('content')
 <div x-data="{
         activeTab: 'all',
+        rankingScope: 'all',
+        showRankingHelp: false,
         telemetry: @js($telemetryData),
         recentDocs: @js($recentDocsPayload),
+        rankingPool: @js($rankingUnits),
         get current() {
             return this.telemetry[this.activeTab] || this.telemetry.all;
         },
@@ -132,6 +207,45 @@
                 return this.recentDocs.slice(0, 6);
             }
             return this.recentDocs.filter(d => d.jenjang === this.activeTab).slice(0, 6);
+        },
+        get rankedUnits() {
+            const filtered = this.rankingScope === 'all'
+                ? this.rankingPool
+                : this.rankingPool.filter(u => u.scope_key === this.rankingScope);
+            let simRank = 0;
+            return filtered.map(u => ({
+                ...u,
+                rank: u.has_simulation ? (++simRank) : null,
+            }));
+        },
+        get simulatedRankedUnits() {
+            return this.rankedUnits.filter(u => u.has_simulation);
+        },
+        get outdatedRankedUnits() {
+            return this.rankedUnits.filter(u => !u.has_simulation && u.is_outdated);
+        },
+        get unsimulatedRankedUnits() {
+            return this.rankedUnits.filter(u => !u.has_simulation && !u.is_outdated);
+        },
+        get topReadyUnit() {
+            return this.simulatedRankedUnits.length > 0 ? this.simulatedRankedUnits[0] : null;
+        },
+        get priorityAssistUnit() {
+            const needFix = [...this.simulatedRankedUnits]
+                .reverse()
+                .find(u => u.revision_docs > 0 || u.completion_pct < 100 || u.score_exact < 81);
+            if (needFix && (!this.topReadyUnit || needFix.key !== this.topReadyUnit.key || needFix.revision_docs > 0 || needFix.score_exact < 81)) {
+                return needFix;
+            }
+            if (this.simulatedRankedUnits.length > 1) {
+                return this.simulatedRankedUnits[this.simulatedRankedUnits.length - 1];
+            }
+            return null;
+        },
+        get scopeAvgSawDisplay() {
+            if (this.simulatedRankedUnits.length === 0) return '-';
+            const sum = this.simulatedRankedUnits.reduce((acc, u) => acc + u.score_exact, 0);
+            return (sum / this.simulatedRankedUnits.length).toFixed(1) + '%';
         }
      }"
      class="space-y-8 sm:space-y-10">
@@ -199,73 +313,83 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <!-- Langkah 1 -->
-            <a href="{{ route('admin.operators.index') }}"
-               class="p-4 rounded-2xl border border-[#DCE5F6] hover:border-[#6091F4] bg-white hover:bg-[#EEF4FF]/50 transition group flex flex-col justify-between space-y-3">
-                <div class="space-y-2">
-                    <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white bg-[#2563EB] shadow-2xs">
-                        1
-                    </div>
-                    <h3 class="text-sm font-bold text-[#051847]">Siapkan Operator Sekolah</h3>
-                    <p class="text-xs text-slate-500 leading-relaxed">
-                        Buat akun atau lakukan serah terima penanggung jawab (PJ) untuk unit TPA hingga SMA.
-                    </p>
-                </div>
-                <span class="text-xs font-bold text-[#2563EB] inline-flex items-center gap-1 group-hover:underline">
-                    Kelola Operator &rarr;
-                </span>
-            </a>
+            @php
+                $adminSteps = [
+                    [
+                        'num' => 1,
+                        'done' => (bool) ($workflowSteps[1] ?? false),
+                        'href' => route('admin.operators.index'),
+                        'badge_bg' => '#2563EB',
+                        'link_color' => 'text-[#2563EB]',
+                        'title' => 'Siapkan Operator Sekolah',
+                        'desc' => 'Buat akun atau lakukan serah terima penanggung jawab (PJ) untuk unit TPA hingga SMA.',
+                        'cta' => 'Kelola Operator &rarr;',
+                    ],
+                    [
+                        'num' => 2,
+                        'done' => (bool) ($workflowSteps[2] ?? false),
+                        'href' => route('admin.regulations.index'),
+                        'badge_bg' => '#1B4CB8',
+                        'link_color' => 'text-[#1B4CB8]',
+                        'title' => 'Sahkan Pedoman BAN-PDM',
+                        'desc' => 'Upload instrumen BAN-PDM PAUD/DASMEN, atur bobot SAW, lalu aktifkan pedoman.',
+                        'cta' => 'Atur Pedoman &rarr;',
+                    ],
+                    [
+                        'num' => 3,
+                        'done' => (bool) ($workflowSteps[3] ?? false),
+                        'href' => route('admin.monitoring.index'),
+                        'badge_bg' => '#0F327F',
+                        'link_color' => 'text-[#0F327F]',
+                        'title' => 'Periksa &amp; Verifikasi Berkas',
+                        'desc' => 'Audit berkas yang dikirim sekolah, beri status Valid (ACC) atau catatan revisi.',
+                        'cta' => 'Pantau Berkas &rarr;',
+                    ],
+                    [
+                        'num' => 4,
+                        'done' => (bool) ($workflowSteps[4] ?? false),
+                        'href' => '#analitik-kesiapan',
+                        'badge_bg' => '#051847',
+                        'link_color' => 'text-[#051847]',
+                        'title' => 'Pantau Kesiapan &amp; Predikat',
+                        'desc' => 'Pastikan kelengkapan 100% dan tinjau hasil prediksi nilai akreditasi seluruh unit.',
+                        'cta' => 'Lihat Ringkasan &darr;',
+                    ],
+                ];
+            @endphp
 
-            <!-- Langkah 2 -->
-            <a href="{{ route('admin.regulations.index') }}"
-               class="p-4 rounded-2xl border border-[#DCE5F6] hover:border-[#6091F4] bg-white hover:bg-[#EEF4FF]/50 transition group flex flex-col justify-between space-y-3">
-                <div class="space-y-2">
-                    <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white bg-[#1B4CB8] shadow-2xs">
-                        2
-                    </div>
-                    <h3 class="text-sm font-bold text-[#051847]">Sahkan Pedoman BAN-PDM</h3>
-                    <p class="text-xs text-slate-500 leading-relaxed">
-                        Upload instrumen BAN-PDM PAUD/DASMEN, atur bobot SAW, lalu aktifkan pedoman.
-                    </p>
-                </div>
-                <span class="text-xs font-bold text-[#1B4CB8] inline-flex items-center gap-1 group-hover:underline">
-                    Atur Pedoman &rarr;
-                </span>
-            </a>
+            @foreach ($adminSteps as $step)
+                <a href="{{ $step['href'] }}"
+                   @if ($step['num'] === 4 && ! $step['done'] && ($workflowSteps[3] ?? false))
+                       @click="fetch('{{ route('admin.workflow.step4') }}', { method: 'POST', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || '' } }).catch(() => {})"
+                   @endif
+                   class="p-4 rounded-2xl border transition group flex flex-col justify-between space-y-3 {{ $step['done'] ? 'border-[#93B4FA] bg-[#EEF4FF]/70 hover:border-[#2563EB] hover:bg-[#EEF4FF]' : 'border-[#DCE5F6] hover:border-[#6091F4] bg-white hover:bg-[#EEF4FF]/50' }}">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white shadow-2xs {{ $step['done'] ? 'ring-4 ring-[#C9DCFE]/80' : '' }}"
+                                 style="background-color: {{ $step['badge_bg'] }};">
+                                {{ $step['num'] }}
+                            </div>
 
-            <!-- Langkah 3 -->
-            <a href="{{ route('admin.monitoring.index') }}"
-               class="p-4 rounded-2xl border border-[#DCE5F6] hover:border-[#6091F4] bg-white hover:bg-[#EEF4FF]/50 transition group flex flex-col justify-between space-y-3">
-                <div class="space-y-2">
-                    <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white bg-[#0F327F] shadow-2xs">
-                        3
+                            @if ($step['done'])
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DCE8FE] text-[#1B4CB8] border border-[#B2CCFD]">
+                                    <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                    </svg>
+                                    <span>Terpenuhi</span>
+                                </span>
+                            @endif
+                        </div>
+                        <h3 class="text-sm font-bold text-[#051847]">{!! $step['title'] !!}</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            {{ $step['desc'] }}
+                        </p>
                     </div>
-                    <h3 class="text-sm font-bold text-[#051847]">Periksa &amp; Verifikasi Berkas</h3>
-                    <p class="text-xs text-slate-500 leading-relaxed">
-                        Audit berkas yang dikirim sekolah, beri status Valid (ACC) atau catatan revisi.
-                    </p>
-                </div>
-                <span class="text-xs font-bold text-[#0F327F] inline-flex items-center gap-1 group-hover:underline">
-                    Pantau Berkas &rarr;
-                </span>
-            </a>
-
-            <!-- Langkah 4 -->
-            <a href="#analitik-kesiapan"
-               class="p-4 rounded-2xl border border-[#DCE5F6] hover:border-[#6091F4] bg-white hover:bg-[#EEF4FF]/50 transition group flex flex-col justify-between space-y-3">
-                <div class="space-y-2">
-                    <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white bg-[#051847] shadow-2xs">
-                        4
-                    </div>
-                    <h3 class="text-sm font-bold text-[#051847]">Pantau Kesiapan &amp; Predikat</h3>
-                    <p class="text-xs text-slate-500 leading-relaxed">
-                        Pastikan kelengkapan 100% dan tinjau hasil prediksi nilai akreditasi seluruh unit.
-                    </p>
-                </div>
-                <span class="text-xs font-bold text-[#051847] inline-flex items-center gap-1 group-hover:underline">
-                    Lihat Ringkasan &darr;
-                </span>
-            </a>
+                    <span class="text-xs font-bold inline-flex items-center gap-1 group-hover:underline {{ $step['link_color'] }}">
+                        {!! $step['cta'] !!}
+                    </span>
+                </a>
+            @endforeach
         </div>
     </section>
 
@@ -328,14 +452,14 @@
                             <span class="text-[#C9DCFE]/75 font-medium shrink-0">Estimasi Predikat SAW</span>
                             <span class="dotted-leader border-[#8DB2FA]/30"></span>
                             <span class="font-bold shrink-0"
-                                  :class="units[currentUnit].has_simulation ? 'text-[#C9DCFE]' : 'text-slate-400'"
+                                  :class="units[currentUnit].has_simulation ? 'text-[#C9DCFE]' : (units[currentUnit].is_outdated ? 'text-amber-300' : 'text-slate-400')"
                                   x-text="units[currentUnit].grade"></span>
                         </div>
                         <div class="dotted-leader-row">
                             <span class="text-[#C9DCFE]/75 font-medium shrink-0">Kelengkapan Bukti Fisik</span>
                             <span class="dotted-leader border-[#8DB2FA]/30"></span>
                             <span class="font-bold shrink-0"
-                                  :class="units[currentUnit].has_docs ? 'text-emerald-300' : 'text-slate-400'"
+                                  :class="units[currentUnit].has_docs ? 'text-emerald-300' : (units[currentUnit].is_outdated ? 'text-amber-200' : 'text-slate-400')"
                                   x-text="units[currentUnit].docs"></span>
                         </div>
                         <div class="dotted-leader-row">
@@ -400,7 +524,11 @@
                                 <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]"
                                       x-text="'NPSN: ' + units[currentUnit].npsn"></span>
                                 <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold border"
-                                      :class="units[currentUnit].has_simulation ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'"
+                                      :class="units[currentUnit].has_simulation
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : (units[currentUnit].is_outdated
+                                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                              : 'bg-slate-100 text-slate-600 border-slate-200')"
                                       x-text="'Predikat: ' + units[currentUnit].grade"></span>
                             </div>
                         </div>
@@ -564,61 +692,278 @@
         </div>
     </section>
 
-    <!-- 5. Visual Analytics & Unit Readiness -->
+    <!-- 5. SAW Readiness Ranking & Yayasan Priority Decision Panel -->
     <section id="analitik-kesiapan" class="scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <!-- Chart (lg:col-span-7) -->
-        <div class="lg:col-span-7 modern-card p-5 sm:p-6 flex flex-col">
-            <div class="flex items-center justify-between gap-2 mb-4">
+        <!-- Left (lg:col-span-8): SAW Readiness Ranking List -->
+        <div class="lg:col-span-8 modern-card p-5 sm:p-6 flex flex-col space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#EDF2FC]">
                 <div>
-                    <h2 class="text-lg sm:text-xl font-extrabold text-[#051847] tracking-tight">Kesiapan &amp; Skor Prediksi Per Satuan Pendidikan</h2>
-                    <p class="text-xs text-slate-500">Perbandingan rata-rata skor mandiri &amp; persentase kelengkapan berkas.</p>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-lg sm:text-xl font-extrabold text-[#051847] tracking-tight">
+                            Peringkat Persiapan Akreditasi Jenjang
+                        </h2>
+                        <button type="button"
+                                @click="showRankingHelp = !showRankingHelp"
+                                :aria-expanded="showRankingHelp.toString()"
+                                title="Lihat dasar perankingan SAW"
+                                class="inline-flex items-center justify-center w-5 h-5 rounded-full border text-[11px] font-extrabold transition cursor-pointer shrink-0"
+                                :class="showRankingHelp
+                                    ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-2xs'
+                                    : 'bg-[#EEF4FF] text-[#1B4CB8] border-[#C9DCFE] hover:bg-[#C9DCFE]/70'">
+                            ?
+                        </button>
+                    </div>
                 </div>
-                <span class="text-[11px] font-bold text-[#1B4CB8] bg-[#EEF4FF] px-2.5 py-1 rounded-lg border border-[#C9DCFE] shrink-0">
-                    Grafik Ringkasan
-                </span>
+
+                <!-- Equal-Scope Filter Pills (Semua | PAUD | DASMEN) -->
+                <div class="inline-flex items-center p-1 rounded-xl bg-[#EEF4FF] border border-[#DCE5F6] self-start sm:self-auto shrink-0">
+                    <button type="button"
+                            @click="rankingScope = 'all'"
+                            :class="rankingScope === 'all' ? 'bg-[#2563EB] text-white shadow-2xs' : 'text-[#1B4CB8] hover:text-[#051847]'"
+                            class="px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">
+                        Semua
+                    </button>
+                    <button type="button"
+                            @click="rankingScope = 'paud'"
+                            :class="rankingScope === 'paud' ? 'bg-[#2563EB] text-white shadow-2xs' : 'text-[#1B4CB8] hover:text-[#051847]'"
+                            class="px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">
+                        Setara PAUD
+                    </button>
+                    <button type="button"
+                            @click="rankingScope = 'dasmen'"
+                            :class="rankingScope === 'dasmen' ? 'bg-[#0284C7] text-white shadow-2xs' : 'text-[#0369A1] hover:text-[#051847]'"
+                            class="px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">
+                        Setara DASMEN
+                    </button>
+                </div>
             </div>
 
-            <div class="relative w-full h-64 sm:h-72 flex-1">
-                <canvas id="jenjangPredictionChart"></canvas>
+            <!-- Collapsible SAW Ranking Explanation -->
+            <div x-show="showRankingHelp"
+                 x-transition
+                 @click.outside="showRankingHelp = false"
+                 style="display: none;"
+                 class="p-3.5 rounded-xl bg-[#F5F8FE] border border-[#C9DCFE] text-xs text-slate-700 space-y-1.5 shadow-2xs">
+                <div class="flex items-center justify-between gap-2 pb-1 border-b border-[#DCE5F6]">
+                    <span class="font-bold text-[#051847]">Dasar Perankingan Metode SAW</span>
+                    <button type="button"
+                            @click="showRankingHelp = false"
+                            class="text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer">
+                        Tutup &times;
+                    </button>
+                </div>
+                <p class="text-slate-600 leading-relaxed">
+                    Metode SAW mengurutkan alternatif jenjang dari nilai preferensi akhir (<code class="bg-white px-1 rounded border border-[#C9DCFE] font-mono text-[11px] text-[#051847]">V_i</code>) tertinggi ke terendah. Hanya simulasi yang memakai <strong>Pedoman Aktif saat ini</strong> yang masuk peringkat agar kriteria &amp; bobot tetap setara; simulasi pada pedoman lama otomatis ditandai <strong>Perlu Simulasi Ulang</strong>. Apabila terdapat skor yang sama, urutan ditentukan dari persentase berkas Valid (ACC).
+                </p>
+            </div>
+
+            <!-- Ranked Alternatives List -->
+            <div class="space-y-2.5 flex-1">
+                <template x-for="unit in rankedUnits" :key="unit.key">
+                    <a :href="unit.detail_url"
+                       @mouseenter="activeTab = unit.key"
+                       class="p-3.5 sm:p-4 rounded-xl border transition flex items-center justify-between gap-3.5 group"
+                       :class="unit.rank === 1
+                           ? 'border-[#93B4FA] bg-[#EEF4FF]/65 hover:border-[#2563EB] hover:bg-[#EEF4FF]'
+                           : (unit.has_simulation
+                               ? 'border-[#DCE5F6] bg-white hover:border-[#6091F4] hover:bg-[#F5F8FE]'
+                               : (unit.is_outdated
+                                   ? 'border-amber-200 bg-amber-50/35 hover:border-amber-300 hover:bg-amber-50/70'
+                                   : 'border-slate-200/80 bg-slate-50/60 hover:border-[#C9DCFE] hover:bg-white'))">
+
+                        <div class="flex items-center gap-3.5 min-w-0 flex-1">
+                            <!-- Rank Badge -->
+                            <div class="w-9 h-9 rounded-xl font-extrabold text-xs flex items-center justify-center shrink-0"
+                                 :title="unit.is_outdated ? 'Perlu simulasi ulang menggunakan pedoman aktif terbaru' : ''"
+                                 :class="unit.rank === 1
+                                     ? 'bg-[#2563EB] text-white ring-4 ring-[#C9DCFE]/80 shadow-xs'
+                                     : (unit.rank === 2
+                                         ? 'bg-[#1B4CB8] text-white shadow-2xs'
+                                         : (unit.rank === 3
+                                             ? 'bg-[#0F327F] text-white shadow-2xs'
+                                             : (unit.has_simulation
+                                                 ? 'bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]'
+                                                 : (unit.is_outdated
+                                                     ? 'bg-amber-100 text-amber-700 border border-amber-200'
+                                                     : 'bg-slate-200/70 text-slate-500'))))"
+                                 x-text="unit.rank ? ('#' + unit.rank) : (unit.is_outdated ? '↻' : '—')">
+                            </div>
+
+                            <!-- Unit Info & Score Bar -->
+                            <div class="min-w-0 flex-1 space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-extrabold text-xs sm:text-sm text-[#051847] group-hover:text-[#2563EB] transition-colors truncate"
+                                          x-text="unit.full_name"></span>
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border"
+                                          :class="unit.scope_badge"
+                                          x-text="unit.scope_label"></span>
+                                    <template x-if="unit.rank === 1">
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#2563EB] text-white">
+                                            Paling Siap
+                                        </span>
+                                    </template>
+                                </div>
+
+                                <!-- Horizontal Preference Bar -->
+                                <div class="w-full bg-[#DCE5F6]/70 rounded-full h-1.5 overflow-hidden">
+                                    <div class="h-1.5 rounded-full transition-all duration-500"
+                                         :class="unit.rank === 1
+                                             ? 'bg-gradient-to-r from-[#1B4CB8] to-[#2563EB]'
+                                             : (unit.has_simulation ? 'bg-[#6091F4]' : (unit.is_outdated ? 'bg-amber-300' : 'bg-slate-300'))"
+                                         :style="'width: ' + (unit.is_outdated ? 25 : unit.bar_pct) + '%'"></div>
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                                    <template x-if="unit.is_outdated">
+                                        <span class="text-amber-800 font-medium"
+                                              x-text="'Simulasi terakhir di pedoman lama (' + unit.outdated_reg_title + ', ' + unit.outdated_score_display + ') • belum memakai pedoman aktif'"></span>
+                                    </template>
+
+                                    <template x-if="!unit.is_outdated && unit.total_docs > 0">
+                                        <span>
+                                            Berkas Valid: <strong class="text-[#051847]" x-text="unit.valid_docs + '/' + unit.total_docs"></strong>
+                                            (<span class="font-semibold text-[#1B4CB8]" x-text="unit.completion_pct + '%'"></span>)
+                                        </span>
+                                    </template>
+                                    <template x-if="!unit.is_outdated && unit.total_docs === 0">
+                                        <span class="text-slate-400">Belum ada berkas prediksi</span>
+                                    </template>
+
+                                    <template x-if="!unit.is_outdated && unit.revision_docs > 0">
+                                        <span class="font-semibold text-rose-600" x-text="'• ' + unit.revision_docs + ' Perlu Revisi'"></span>
+                                    </template>
+                                    <template x-if="!unit.is_outdated && unit.calculated_human">
+                                        <span class="text-slate-400" x-text="'• Simulasi ' + unit.calculated_human"></span>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Score & Grade -->
+                        <div class="text-right shrink-0 space-y-1">
+                            <div class="text-base sm:text-lg font-extrabold font-mono tracking-tight"
+                                 :class="unit.has_simulation ? 'text-[#051847]' : 'text-slate-400'"
+                                 x-text="unit.score_display"></div>
+                            <div>
+                                <span class="inline-block px-2.5 py-0.5 rounded-lg text-[11px] font-bold border"
+                                      :class="unit.grade_color"
+                                      x-text="unit.predicted_grade"></span>
+                            </div>
+                        </div>
+                    </a>
+                </template>
             </div>
         </div>
 
-        <!-- Unit Readiness List (lg:col-span-5) -->
-        <div class="lg:col-span-5 modern-card p-5 sm:p-6 flex flex-col justify-between">
-            <div class="mb-4">
-                <h2 class="text-lg sm:text-xl font-extrabold text-[#051847] tracking-tight">Estimasi Predikat Akreditasi</h2>
-                <p class="text-xs text-slate-500">Berdasarkan pedoman peraturan aktif masing-masing unit sekolah.</p>
+        <!-- Right (lg:col-span-4): Yayasan Decision & Priority Summary -->
+        <div class="lg:col-span-4 modern-card p-5 sm:p-6 flex flex-col justify-between space-y-5">
+            <div class="space-y-4">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-[#051847] tracking-tight">Ringkasan Prioritas</h2>
+                </div>
+
+                <!-- Top Ready Highlight Card -->
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-[#051847] via-[#0F327F] to-[#1B4CB8] text-white space-y-2.5 shadow-sm">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-[#C9DCFE]">Peringkat #1 Kesiapan</span>
+                        <template x-if="topReadyUnit">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/15 text-white border border-white/20"
+                                  x-text="topReadyUnit.scope_label"></span>
+                        </template>
+                    </div>
+
+                    <template x-if="topReadyUnit">
+                        <div class="space-y-2">
+                            <div>
+                                <h3 class="text-lg font-extrabold tracking-tight" x-text="topReadyUnit.full_name"></h3>
+                                <p class="text-xs text-[#C9DCFE] mt-0.5">
+                                    Skor SAW <strong class="text-white font-mono" x-text="topReadyUnit.score_display"></strong>
+                                    &bull; <span x-text="topReadyUnit.predicted_grade"></span>
+                                </p>
+                            </div>
+                            <div class="pt-1 flex items-center justify-between text-xs border-t border-white/15">
+                                <span class="text-[#C9DCFE]" x-text="topReadyUnit.valid_docs + '/' + topReadyUnit.total_docs + ' Berkas Valid'"></span>
+                                <a :href="topReadyUnit.detail_url" class="font-bold text-white hover:underline">
+                                    Tinjau &rarr;
+                                </a>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template x-if="!topReadyUnit">
+                        <p class="text-xs text-[#C9DCFE] leading-relaxed py-1">
+                            Belum ada jenjang pada lingkup ini yang mengirimkan hasil simulasi SAW.
+                        </p>
+                    </template>
+                </div>
+
+                <!-- Priority Mentoring / Attention Card -->
+                <div class="p-4 rounded-xl bg-[#F5F8FE] border border-[#DCE5F6] space-y-2.5">
+                    <span class="block text-[11px] font-bold uppercase tracking-wider text-[#1B4CB8]">
+                        Prioritas Pendampingan
+                    </span>
+
+                    <template x-if="priorityAssistUnit">
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <a :href="priorityAssistUnit.detail_url"
+                                   class="text-xs sm:text-sm font-extrabold text-[#051847] hover:text-[#2563EB] transition-colors"
+                                   x-text="priorityAssistUnit.full_name"></a>
+                                <span class="text-xs font-mono font-bold text-[#1B4CB8]" x-text="priorityAssistUnit.score_display"></span>
+                            </div>
+                            <p class="text-[11px] text-slate-600 leading-relaxed">
+                                <span x-show="priorityAssistUnit.revision_docs > 0"
+                                      x-text="priorityAssistUnit.revision_docs + ' berkas perlu revisi operator. '"></span>
+                                <span x-show="priorityAssistUnit.revision_docs === 0"
+                                      x-text="'Kelengkapan berkas valid ' + priorityAssistUnit.completion_pct + '% (' + priorityAssistUnit.predicted_grade + ').'"></span>
+                            </p>
+                        </div>
+                    </template>
+
+                    <template x-if="outdatedRankedUnits.length > 0">
+                        <div class="space-y-1.5" :class="priorityAssistUnit ? 'pt-2 border-t border-[#DCE5F6]' : ''">
+                            <span class="block text-[11px] font-semibold text-amber-800">Perlu simulasi ulang (pedoman baru):</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="u in outdatedRankedUnits" :key="'outdated-' + u.key">
+                                    <a :href="u.detail_url"
+                                       class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
+                                       x-text="u.code + ' • ' + u.outdated_score_display + ' (Lama)'"></a>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template x-if="unsimulatedRankedUnits.length > 0">
+                        <div class="space-y-1.5" :class="(priorityAssistUnit || outdatedRankedUnits.length > 0) ? 'pt-2 border-t border-[#DCE5F6]' : ''">
+                            <span class="block text-[11px] text-slate-500">Belum pernah simulasi SAW:</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="u in unsimulatedRankedUnits" :key="'unsim-' + u.key">
+                                    <a :href="u.detail_url"
+                                       class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-600 border border-[#DCE5F6] hover:border-[#6091F4] hover:text-[#1B4CB8] transition"
+                                       x-text="u.code"></a>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template x-if="!priorityAssistUnit && outdatedRankedUnits.length === 0 && unsimulatedRankedUnits.length === 0">
+                        <p class="text-xs text-emerald-700 font-semibold">
+                            Seluruh jenjang pada lingkup ini sudah simulasi di pedoman aktif dan seluruh berkas telah tervalidasi.
+                        </p>
+                    </template>
+                </div>
             </div>
 
-            <div class="space-y-3">
-                @foreach ($jenjangSummaries as $key => $summary)
-                    @php
-                        $pct = $summary['completion_pct'];
-                    @endphp
-                    <a href="{{ route('admin.monitoring.index', ['jenjang' => $key]) }}"
-                       @mouseenter="activeTab = '{{ $key }}'"
-                       class="p-3.5 rounded-xl border border-[#DCE5F6] hover:border-[#6091F4] hover:bg-[#EEF4FF]/70 transition flex items-center justify-between gap-3 group">
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-xs text-[#051847] group-hover:text-[#2563EB] transition-colors">{{ $summary['label'] }}</span>
-                                <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold border {{ $summary['scope_badge'] }}">
-                                    {{ $summary['scope_label'] }}
-                                </span>
-                            </div>
-                            <div class="dotted-leader-row mt-1 text-[11px] text-slate-500">
-                                <span>{{ $summary['total_docs'] }} berkas &bull; Skor: <strong class="text-[#051847]">{{ $summary['avg_score'] > 0 ? $summary['avg_score'] : '-' }}</strong></span>
-                                <span class="dotted-leader"></span>
-                                <span class="font-bold text-[#1B4CB8]">{{ $pct }}%</span>
-                            </div>
-                        </div>
-
-                        <div class="shrink-0">
-                            <span class="px-2.5 py-1 rounded-lg text-xs font-bold border {{ $summary['grade_color'] }}">
-                                {{ $summary['predicted_grade'] }}
-                            </span>
-                        </div>
-                    </a>
-                @endforeach
+            <!-- Compact Scope Readiness Metrics -->
+            <div class="pt-3 border-t border-[#EDF2FC] space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-500">Jenjang Sudah Simulasi</span>
+                    <span class="font-bold text-[#051847]" x-text="simulatedRankedUnits.length + ' / ' + rankedUnits.length + ' Unit'"></span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-500">Rata-rata Skor SAW</span>
+                    <span class="font-mono font-bold text-[#1B4CB8]" x-text="scopeAvgSawDisplay"></span>
+                </div>
             </div>
         </div>
     </section>
@@ -693,76 +1038,3 @@
 
 </div>
 @endsection
-
-@push('scripts')
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const ctx = document.getElementById('jenjangPredictionChart');
-        if (!ctx) return;
-
-        const summaries = @json($jenjangSummaries);
-        const labels = Object.values(summaries).map(s => s.label);
-        const avgScores = Object.values(summaries).map(s => s.avg_score);
-        const completionPcts = Object.values(summaries).map(s => s.completion_pct);
-
-        new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [
-                    {
-                        label: 'Rata-rata Skor Mandiri',
-                        data: avgScores,
-                        backgroundColor: '#2563EB',
-                        borderRadius: 6,
-                        barPercentage: 0.6,
-                    },
-                    {
-                        label: '% Kelengkapan Dokumen',
-                        data: completionPcts,
-                        backgroundColor: '#051847',
-                        borderRadius: 6,
-                        barPercentage: 0.6,
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'top',
-                        labels: {
-                            font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '600' },
-                            color: '#0F327F',
-                            boxWidth: 12,
-                            boxHeight: 12,
-                            useBorderRadius: true,
-                            borderRadius: 3
-                        }
-                    },
-                    tooltip: {
-                        backgroundColor: '#01051A',
-                        titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: 'bold' },
-                        bodyFont: { family: "'Plus Jakarta Sans', sans-serif", size: 11 },
-                        padding: 10,
-                        cornerRadius: 8
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        max: 100,
-                        grid: { color: '#DCE5F6' },
-                        ticks: { font: { family: "'Plus Jakarta Sans', sans-serif", size: 10 }, color: '#64748B' }
-                    },
-                    x: {
-                        grid: { display: false },
-                        ticks: { font: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: '600' }, color: '#051847' }
-                    }
-                }
-            }
-        });
-    });
-</script>
-@endpush

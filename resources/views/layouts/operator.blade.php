@@ -82,19 +82,10 @@
     </button>
 
     <!-- Clean Minimal Footer -->
-    <footer class="mt-auto border-t border-slate-200/80 bg-white py-6 text-xs text-slate-500">
-        <div class="w-full px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-            <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-lg bg-white p-1 border border-slate-200 shrink-0 flex items-center justify-center overflow-hidden">
-                    <img src="{{ $opLogo }}" alt="Logo {{ $opJenjang->label() }}" class="w-full h-full object-contain">
-                </div>
-                <div>
-                    <p class="font-bold text-slate-900">SIAKRE &mdash; {{ $opSchoolName }}</p>
-                    <p class="text-[11px] text-slate-400">Portal Akreditasi &amp; Arsip Sekolah</p>
-                </div>
-            </div>
-            <p class="text-[11px] text-slate-400">
-                Yayasan Putra Harapan &bull; &copy; {{ date('Y') }}
+    <footer class="mt-auto border-t border-slate-200/80 bg-white py-5 text-xs text-slate-400">
+        <div class="w-full px-4 sm:px-6 lg:px-8 text-center">
+            <p class="font-normal">
+                &copy; {{ date('Y') }} SIAKRE &mdash; Sistem Akreditasi Internal &amp; Pengarsipan Dokumen Yayasan Putra Harapan. Hak Cipta Dilindungi.
             </p>
         </div>
     </footer>

@@ -69,74 +69,87 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <!-- Step 1 -->
-            <a href="{{ route('operator.drive.index') }}"
-               class="op-hover-tile p-4 rounded-2xl border border-slate-200 bg-white transition group flex flex-col justify-between space-y-3">
-                <div class="space-y-2">
-                    <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white"
-                         style="background-color: {{ $opTheme['primary'] }};">
-                        1
-                    </div>
-                    <h3 class="text-sm font-bold text-slate-900">Simpan File di Drive</h3>
-                    <p class="text-xs text-slate-500 leading-relaxed">
-                        Kumpulkan dokumen bukti sekolah ke folder pribadi Anda.
-                    </p>
-                </div>
-                <span class="text-xs font-bold inline-flex items-center gap-1" style="color: {{ $opTheme['mid'] }};">
-                    Buka Drive &rarr;
-                </span>
-            </a>
+            @php
+                $opSteps = [
+                    [
+                        'num' => 1,
+                        'done' => (bool) ($workflowSteps[1] ?? false),
+                        'href' => route('operator.drive.index'),
+                        'badge_bg' => $opTheme['primary'],
+                        'title' => 'Simpan File di Drive',
+                        'desc' => 'Kumpulkan dokumen bukti sekolah ke folder pribadi Anda.',
+                        'cta' => 'Buka Drive &rarr;',
+                    ],
+                    [
+                        'num' => 2,
+                        'done' => (bool) ($workflowSteps[2] ?? false),
+                        'href' => route('operator.predictions.index'),
+                        'badge_bg' => $opTheme['mid'],
+                        'title' => 'Mulai &amp; Upload Dokumen',
+                        'desc' => 'Buat simulasi baru lalu pilih atau unggah dokumen di tiap komponen.',
+                        'cta' => 'Mulai Simulasi &rarr;',
+                    ],
+                    [
+                        'num' => 3,
+                        'done' => (bool) ($workflowSteps[3] ?? false),
+                        'href' => null,
+                        'badge_bg' => $opTheme['dark'],
+                        'title' => 'Isi Pertanyaan Nilai 1&ndash;4',
+                        'desc' => 'Jawab seluruh pertanyaan penilaian (1 Kurang hingga 4 Sangat Baik).',
+                        'cta' => 'Otomatis setelah upload',
+                    ],
+                    [
+                        'num' => 4,
+                        'done' => (bool) ($workflowSteps[4] ?? false),
+                        'href' => route('operator.predictions.history'),
+                        'badge_bg' => $opTheme['deep'] ?? $opTheme['dark'],
+                        'title' => 'Cek Skor &amp; Revisi Admin',
+                        'desc' => 'Hasil nilai langsung keluar. Perbaiki dokumen jika ada catatan Admin.',
+                        'cta' => 'Lihat Riwayat &rarr;',
+                    ],
+                ];
+            @endphp
 
-            <!-- Step 2 -->
-            <a href="{{ route('operator.predictions.index') }}"
-               class="op-hover-tile p-4 rounded-2xl border border-slate-200 bg-white transition group flex flex-col justify-between space-y-3">
-                <div class="space-y-2">
-                    <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white"
-                         style="background-color: {{ $opTheme['mid'] }};">
-                        2
-                    </div>
-                    <h3 class="text-sm font-bold text-slate-900">Mulai &amp; Upload Dokumen</h3>
-                    <p class="text-xs text-slate-500 leading-relaxed">
-                        Buat simulasi baru lalu pilih atau unggah dokumen di tiap komponen.
-                    </p>
-                </div>
-                <span class="text-xs font-bold inline-flex items-center gap-1" style="color: {{ $opTheme['mid'] }};">
-                    Mulai Simulasi &rarr;
-                </span>
-            </a>
+            @foreach ($opSteps as $step)
+                @php $tag = $step['href'] ? 'a' : 'div'; @endphp
+                <{{ $tag }} @if ($step['href']) href="{{ $step['href'] }}" @endif
+                   class="{{ $step['href'] ? 'op-hover-tile transition group' : '' }} p-4 rounded-2xl border flex flex-col justify-between space-y-3 {{ $step['done'] ? '' : 'border-slate-200 bg-white' }}"
+                   @if ($step['done']) style="background-color: {{ $opTheme['light'] }}; border-color: {{ $opTheme['soft_border'] }};" @endif>
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white {{ $step['done'] ? 'ring-4 ring-white/80 shadow-2xs' : '' }}"
+                                 style="background-color: {{ $step['badge_bg'] }};">
+                                {{ $step['num'] }}
+                            </div>
 
-            <!-- Step 3 -->
-            <div class="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col justify-between space-y-3">
-                <div class="space-y-2">
-                    <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white"
-                         style="background-color: {{ $opTheme['dark'] }};">
-                        3
+                            @if ($step['done'])
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border"
+                                      style="color: {{ $opTheme['dark'] }}; border-color: {{ $opTheme['soft_border'] }};">
+                                    <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                    </svg>
+                                    <span>Terpenuhi</span>
+                                </span>
+                            @endif
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-900">{!! $step['title'] !!}</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            {{ $step['desc'] }}
+                        </p>
                     </div>
-                    <h3 class="text-sm font-bold text-slate-900">Isi Pertanyaan Nilai 1&ndash;4</h3>
-                    <p class="text-xs text-slate-500 leading-relaxed">
-                        Jawab seluruh pertanyaan penilaian (1 Kurang hingga 4 Sangat Baik).
-                    </p>
-                </div>
-                <span class="text-xs font-semibold text-slate-400">Otomatis setelah upload</span>
-            </div>
-
-            <!-- Step 4 -->
-            <a href="{{ route('operator.predictions.history') }}"
-               class="op-hover-tile p-4 rounded-2xl border border-slate-200 bg-white transition group flex flex-col justify-between space-y-3">
-                <div class="space-y-2">
-                    <div class="w-8 h-8 rounded-full font-extrabold text-xs flex items-center justify-center text-white"
-                         style="background-color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
-                        4
-                    </div>
-                    <h3 class="text-sm font-bold text-slate-900">Cek Skor &amp; Revisi Admin</h3>
-                    <p class="text-xs text-slate-500 leading-relaxed">
-                        Hasil nilai langsung keluar. Perbaiki dokumen jika ada catatan Admin.
-                    </p>
-                </div>
-                <span class="text-xs font-bold inline-flex items-center gap-1" style="color: {{ $opTheme['mid'] }};">
-                    Lihat Riwayat &rarr;
-                </span>
-            </a>
+                    @if ($step['href'])
+                        <span class="text-xs font-bold inline-flex items-center gap-1"
+                              style="color: {{ $step['done'] ? $opTheme['dark'] : $opTheme['mid'] }};">
+                            {!! $step['cta'] !!}
+                        </span>
+                    @else
+                        <span class="text-xs font-semibold {{ $step['done'] ? '' : 'text-slate-400' }}"
+                              @if ($step['done']) style="color: {{ $opTheme['dark'] }};" @endif>
+                            {{ $step['cta'] }}
+                        </span>
+                    @endif
+                </{{ $tag }}>
+            @endforeach
         </div>
     </section>
 

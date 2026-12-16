@@ -30,16 +30,12 @@
             @error('master_user_id')
                 <p class="text-xs text-rose-500 mt-1">{{ $message }}</p>
             @enderror
-
-            <p class="text-[11px] text-slate-600 leading-relaxed">
-                SIAKRE tidak mewajibkan Admin membuatkan kata sandi. Setelah disimpan, sistem langsung menerbitkan <strong>Tautan Undangan Aktivasi</strong> agar guru/pegawai yang dipilih dapat membuat kata sandinya sendiri.
-            </p>
         </div>
 
         <!-- Multi-Operator Assignment Mode -->
         <div class="p-4 rounded-xl bg-white border border-[#DCE5F6] space-y-2.5">
             <label class="block text-xs font-bold text-[#051847]">
-                Pola Penugasan Unit (Mendukung &gt;1 Operator per Jenjang)
+                Pola Penugasan Unit
             </label>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="flex items-start gap-2.5 p-3 rounded-xl border border-[#C9DCFE] bg-[#F5F8FE]/70 cursor-pointer hover:bg-[#EEF4FF] has-[:checked]:border-[#2563EB] has-[:checked]:bg-[#EEF4FF] has-[:checked]:ring-1 has-[:checked]:ring-[#2563EB] transition">

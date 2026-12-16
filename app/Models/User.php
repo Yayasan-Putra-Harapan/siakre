@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
 class User extends Authenticatable
 {
@@ -43,6 +44,7 @@ class User extends Authenticatable
         'last_login_at',
         'master_synced_at',
         'invite_claimed_at',
+        'workflow_state',
     ];
 
     /**
@@ -67,6 +69,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'master_synced_at' => 'datetime',
             'invite_claimed_at' => 'datetime',
+            'workflow_state' => 'array',
             'password' => 'hashed',
             'is_active' => 'boolean',
             'role' => UserRole::class,
@@ -80,6 +83,163 @@ class User extends Authenticatable
     public function hasClaimedInvitePassword(): bool
     {
         return $this->invite_claimed_at !== null && ! empty($this->password);
+    }
+
+    /**
+     * Timestamp from which this user's dashboard workflow progress is measured (null if never reset).
+     */
+    public function workflowResetAt(): ?Carbon
+    {
+        $raw = $this->workflow_state['reset_at'] ?? null;
+
+        return is_string($raw) && $raw !== '' ? Carbon::parse($raw) : null;
+    }
+
+    /**
+     * Determine whether this user has completed Step 4 of the workflow since the last reset.
+     */
+    public function hasCompletedWorkflowStep4Since(?Carbon $since = null): bool
+    {
+        $raw = $this->workflow_state['step4_at'] ?? null;
+        if (! is_string($raw) || $raw === '') {
+            return false;
+        }
+
+        $completedAt = Carbon::parse($raw);
+
+        return $since === null || $completedAt->greaterThanOrEqualTo($since);
+    }
+
+    /**
+     * Record that this user has completed Step 4 of the dashboard workflow.
+     */
+    public function markWorkflowStep4Completed(): void
+    {
+        $state = is_array($this->workflow_state) ? $this->workflow_state : [];
+        $state['step4_at'] = now()->toIso8601String();
+
+        $this->forceFill(['workflow_state' => $state])->save();
+    }
+
+    /**
+     * Reset this user's dashboard workflow progress back to step 1 (e.g. after access revocation).
+     */
+    public function resetWorkflowProgress(): void
+    {
+        $this->forceFill([
+            'workflow_state' => [
+                'reset_at' => now()->toIso8601String(),
+            ],
+        ])->save();
+    }
+
+    /**
+     * Compute per-account 4-step workflow completion state for an Admin user.
+     *
+     * @return array{1: bool, 2: bool, 3: bool, 4: bool}
+     */
+    public function adminWorkflowSteps(): array
+    {
+        $since = $this->workflowResetAt();
+        $userId = $this->id;
+
+        $step1Done = OperatorAssignment::where('assigned_by', $userId)
+            ->when($since, static fn ($q) => $q->where('created_at', '>=', $since))
+            ->exists()
+            || OperatorInvitation::where('invited_by', $userId)
+                ->when($since, static fn ($q) => $q->where('created_at', '>=', $since))
+                ->exists();
+
+        $step2Done = $step1Done && AssessmentRegulation::where('status', 'active')
+            ->where(static function ($q) use ($userId): void {
+                $q->where('approved_by', $userId)
+                    ->orWhere('uploaded_by', $userId);
+            })
+            ->when($since, static fn ($q) => $q->where('updated_at', '>=', $since))
+            ->exists();
+
+        $step3Done = $step2Done && AccreditationDocument::forPrediction()
+            ->where('reviewed_by', $userId)
+            ->when($since, static fn ($q) => $q->where('reviewed_at', '>=', $since))
+            ->exists();
+
+        $step4Done = $step3Done && $this->hasCompletedWorkflowStep4Since($since);
+
+        return [
+            1 => $step1Done,
+            2 => $step2Done,
+            3 => $step3Done,
+            4 => $step4Done,
+        ];
+    }
+
+    /**
+     * Compute per-account 4-step workflow completion state for an Operator user.
+     *
+     * @return array{1: bool, 2: bool, 3: bool, 4: bool}
+     */
+    public function operatorWorkflowSteps(): array
+    {
+        $since = $this->workflowResetAt();
+
+        $step1Done = ArchiveFile::where('user_id', $this->id)
+            ->when($since, static fn ($q) => $q->where('created_at', '>=', $since))
+            ->exists();
+
+        $step2Done = $step1Done && AccreditationPrediction::where('user_id', $this->id)
+            ->active()
+            ->when($since, static fn ($q) => $q->where('created_at', '>=', $since))
+            ->whereHas('documents')
+            ->exists();
+
+        $step3Done = $step2Done && AccreditationPrediction::where('user_id', $this->id)
+            ->active()
+            ->where('status', 'calculated')
+            ->when($since, static fn ($q) => $q->where('calculated_at', '>=', $since))
+            ->exists();
+
+        $step4Done = $step3Done && $this->hasCompletedWorkflowStep4Since($since);
+
+        return [
+            1 => $step1Done,
+            2 => $step2Done,
+            3 => $step3Done,
+            4 => $step4Done,
+        ];
+    }
+
+    /**
+     * Mark Admin workflow Step 4 completed if Steps 1-3 are already satisfied.
+     */
+    public function markAdminWorkflowStep4IfReady(): bool
+    {
+        $steps = $this->adminWorkflowSteps();
+        if (! $steps[3]) {
+            return false;
+        }
+
+        if (! $steps[4]) {
+            $this->markWorkflowStep4Completed();
+        }
+
+        return true;
+    }
+
+    /**
+     * Mark Operator workflow Step 4 completed if Steps 1-3 are already satisfied.
+     */
+    public function markOperatorWorkflowStep4IfReady(): bool
+    {
+        $steps = $this->operatorWorkflowSteps();
+        if (! $steps[3]) {
+            return false;
+        }
+
+        if (! $steps[4]) {
+            $this->markWorkflowStep4Completed();
+        }
+
+        return true;
     }
 
     /**

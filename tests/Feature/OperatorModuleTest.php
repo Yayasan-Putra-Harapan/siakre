@@ -1140,22 +1140,178 @@ class OperatorModuleTest extends TestCase
         $this->actingAs($smpOperator)->get(route('operator.predictions.show', $prediction))->assertStatus(403);
     }
 
-    public function test_operator_views_resolve_per_jenjang_for_sd_smp_and_sma_with_shared_fallback(): void
+    private function createActivePaudRegulation(User $admin): array
+    {
+        $regulation = AssessmentRegulation::create([
+            'title' => 'IA 2024 PAUD Versi Uji',
+            'regulation_number' => 'Kepmendikbudristek No. 246/O/2024 PAUD',
+            'year' => 2025,
+            'jenjang' => RegulationScope::Paud->value,
+            'input_mode' => 'upload',
+            'scoring_rules' => ['grade_a_min' => 91, 'grade_b_min' => 81, 'grade_c_min' => 71],
+            'status' => RegulationStatus::Active,
+            'is_active' => true,
+            'uploaded_by' => $admin->id,
+            'approved_at' => now(),
+            'approved_by' => $admin->id,
+        ]);
+
+        $comp1 = $regulation->components()->create(['code' => 'P-1', 'name' => 'Layanan Stimulasi & Pengasuhan', 'sort_order' => 1]);
+        $c1 = $comp1->criteria()->create(['code' => 'C1', 'title' => 'Deteksi tumbuh kembang anak', 'weight' => 0.5000, 'required_document_note' => 'Catatan DDTK & Observasi', 'sort_order' => 1]);
+        $q1 = $c1->questions()->create(['question_text' => 'Apakah pemantauan tumbuh kembang dilakukan rutin?', 'scale_1_label' => 'Kurang', 'scale_2_label' => 'Cukup Baik', 'scale_3_label' => 'Baik', 'scale_4_label' => 'Sangat Baik', 'sort_order' => 1]);
+
+        $comp2 = $regulation->components()->create(['code' => 'P-2', 'name' => 'Lingkungan Belajar Aman', 'sort_order' => 2]);
+        $c2 = $comp2->criteria()->create(['code' => 'C2', 'title' => 'Ketersediaan APE sesuai usia', 'weight' => 0.5000, 'required_document_note' => 'Inventaris APE & RPPH', 'sort_order' => 1]);
+        $q2 = $c2->questions()->create(['question_text' => 'Apakah APE tersedia aman dan terawat?', 'scale_1_label' => 'Kurang', 'scale_2_label' => 'Cukup Baik', 'scale_3_label' => 'Baik', 'scale_4_label' => 'Sangat Baik', 'sort_order' => 1]);
+
+        return [
+            'regulation' => $regulation,
+            'criteria' => [$c1, $c2],
+            'questions' => [$q1, $q2],
+        ];
+    }
+
+    public function test_tpa_paud_tk_operators_share_magenta_logo_and_palette_with_isolated_data_and_single_paud_regulation(): void
+    {
+        Storage::fake('local');
+        $admin = $this->createAdmin();
+        $tpaOperator = $this->createOperator(Jenjang::Tpa, 'tpa.full');
+        $paudOperator = $this->createOperator(Jenjang::Paud, 'paud.full');
+        $tkOperator = $this->createOperator(Jenjang::Tk, 'tk.full');
+
+        $bundle = $this->createActivePaudRegulation($admin);
+        $reg = $bundle['regulation'];
+        [$q1, $q2] = $bundle['questions'];
+
+        $unitCases = [
+            ['operator' => $tpaOperator, 'jenjang' => Jenjang::Tpa, 'label' => 'TPA', 'unit_name' => 'TPA Putra Harapan', 'other' => $paudOperator],
+            ['operator' => $paudOperator, 'jenjang' => Jenjang::Paud, 'label' => 'PAUD', 'unit_name' => 'PAUD Putra Harapan', 'other' => $tkOperator],
+            ['operator' => $tkOperator, 'jenjang' => Jenjang::Tk, 'label' => 'TK', 'unit_name' => 'TK Putra Harapan', 'other' => $tpaOperator],
+        ];
+
+        foreach ($unitCases as $case) {
+            /** @var User $op */
+            $op = $case['operator'];
+            /** @var User $otherOp */
+            $otherOp = $case['other'];
+            $prefix = 'operator.'.$case['jenjang']->value.'.';
+
+            // 1. Dashboard renders shared official PAUD Terpadu logo & Magenta palette while keeping distinct unit identity
+            $this->actingAs($op)->get(route('operator.dashboard'))
+                ->assertStatus(200)
+                ->assertViewIs($prefix.'dashboard')
+                ->assertSee('logo-paud-putra-harapan.png')
+                ->assertSee('Portal Akreditasi '.$case['label'])
+                ->assertSee($case['unit_name'])
+                ->assertSee('#D81078')
+                ->assertSee('#8E094E')
+                ->assertSee('#FDF2F8')
+                ->assertDontSee('logo-sd-putra-harapan.jpg')
+                ->assertDontSee('logo-smp-putra-harapan.jpg')
+                ->assertDontSee('logo-sma-putra-harapan.jpg')
+                ->assertDontSee('#FF2626')
+                ->assertDontSee('#0EA5E9')
+                ->assertDontSee('#16314A');
+
+            // 2. Drive Sekolah is isolated per unit even under the same PAUD scope
+            $this->actingAs($op)->get(route('operator.drive.index'))
+                ->assertStatus(200)
+                ->assertViewIs($prefix.'drive.index')
+                ->assertSee('#D81078');
+
+            $this->actingAs($op)->post(route('operator.drive.folders.store'), [
+                'name' => 'Arsip '.$case['label'],
+                'description' => 'Dokumen akreditasi '.$case['label'],
+            ])->assertRedirect(route('operator.drive.index'));
+
+            $folder = ArchiveFolder::where('user_id', $op->id)->firstOrFail();
+
+            $this->actingAs($op)->post(route('operator.drive.files.store'), [
+                'archive_folder_id' => $folder->id,
+                'title' => 'Bukti '.$case['label'],
+                'file' => UploadedFile::fake()->createWithContent('bukti-'.$case['jenjang']->value.'.pdf', '%PDF-1.4 '.$case['label']),
+            ])->assertRedirect(route('operator.drive.index', ['folder' => $folder->id]));
+
+            $file = ArchiveFile::where('user_id', $op->id)->firstOrFail();
+            $this->actingAs($otherOp)->get(route('operator.drive.files.download', $file))->assertStatus(403);
+
+            // 3. All 3 units share the single active PAUD regulation while keeping separate simulation & report history
+            $this->actingAs($op)->get(route('operator.predictions.index'))
+                ->assertStatus(200)
+                ->assertViewIs($prefix.'predictions.index')
+                ->assertSee($reg->title)
+                ->assertSee('#D81078');
+
+            $simTitle = 'Simulasi '.$case['label'].' 2026';
+            $this->actingAs($op)->post(route('operator.predictions.start'), [
+                'title' => $simTitle,
+                'academic_year' => '2025/2026',
+            ])->assertRedirect();
+
+            $prediction = AccreditationPrediction::where('title', $simTitle)->firstOrFail();
+
+            $this->actingAs($op)->post(route('operator.predictions.documents.save', $prediction), [
+                'component_order' => 1,
+                'after_action' => 'next',
+                'archive_ids' => [$file->id],
+            ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+            $this->actingAs($op)->post(route('operator.predictions.questions.save', $prediction), [
+                'component_order' => 1,
+                'answers' => [$q1->id => 4],
+            ])->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]));
+
+            $this->actingAs($op)->post(route('operator.predictions.documents.save', $prediction), [
+                'component_order' => 2,
+                'after_action' => 'next',
+                'files' => [UploadedFile::fake()->createWithContent('ape-'.$case['jenjang']->value.'.pdf', '%PDF-1.4 APE')],
+            ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 2]));
+
+            $this->actingAs($op)->post(route('operator.predictions.questions.save', $prediction), [
+                'component_order' => 2,
+                'answers' => [$q2->id => 4],
+            ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+            $this->actingAs($op)->get(route('operator.predictions.show', $prediction))
+                ->assertStatus(200)
+                ->assertViewIs($prefix.'predictions.show')
+                ->assertSee('logo-paud-putra-harapan.png')
+                ->assertSee('100.0%');
+
+            $this->actingAs($op)->get(route('operator.predictions.report', $prediction))
+                ->assertStatus(200)
+                ->assertViewIs($prefix.'predictions.report')
+                ->assertSee('logo-paud-putra-harapan.png')
+                ->assertSee($case['unit_name'])
+                ->assertSee($reg->title);
+
+            $this->actingAs($otherOp)->get(route('operator.predictions.show', $prediction))->assertStatus(403);
+        }
+    }
+
+    public function test_operator_views_resolve_per_jenjang_for_all_six_units(): void
     {
         Storage::fake('local');
         $admin = $this->createAdmin();
         $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.viewsplit');
         $smpOperator = $this->createOperator(Jenjang::Smp, 'smp.viewsplit');
         $smaOperator = $this->createOperator(Jenjang::Sma, 'sma.viewsplit');
-        $tkOperator = $this->createOperator(Jenjang::Tk, 'tk.viewfallback');
+        $tpaOperator = $this->createOperator(Jenjang::Tpa, 'tpa.viewsplit');
+        $paudOperator = $this->createOperator(Jenjang::Paud, 'paud.viewsplit');
+        $tkOperator = $this->createOperator(Jenjang::Tk, 'tk.viewsplit');
 
-        $bundle = $this->createActiveDasmenRegulation($admin);
-        [$q1, $q2, $q3, $q4] = $bundle['questions'];
+        $dasmenBundle = $this->createActiveDasmenRegulation($admin);
+        [$dq1, $dq2, $dq3, $dq4] = $dasmenBundle['questions'];
+        $paudBundle = $this->createActivePaudRegulation($admin);
+        [$pq1, $pq2] = $paudBundle['questions'];
 
         foreach ([
-            ['operator' => $sdOperator, 'prefix' => 'operator.sd.', 'title' => 'View Test SD'],
-            ['operator' => $smpOperator, 'prefix' => 'operator.smp.', 'title' => 'View Test SMP'],
-            ['operator' => $smaOperator, 'prefix' => 'operator.sma.', 'title' => 'View Test SMA'],
+            ['operator' => $sdOperator, 'prefix' => 'operator.sd.', 'title' => 'View Test SD', 'is_paud' => false],
+            ['operator' => $smpOperator, 'prefix' => 'operator.smp.', 'title' => 'View Test SMP', 'is_paud' => false],
+            ['operator' => $smaOperator, 'prefix' => 'operator.sma.', 'title' => 'View Test SMA', 'is_paud' => false],
+            ['operator' => $tpaOperator, 'prefix' => 'operator.tpa.', 'title' => 'View Test TPA', 'is_paud' => true],
+            ['operator' => $paudOperator, 'prefix' => 'operator.paud.', 'title' => 'View Test PAUD', 'is_paud' => true],
+            ['operator' => $tkOperator, 'prefix' => 'operator.tk.', 'title' => 'View Test TK', 'is_paud' => true],
         ] as $case) {
             /** @var User $op */
             $op = $case['operator'];
@@ -1192,7 +1348,7 @@ class OperatorModuleTest extends TestCase
 
             $this->actingAs($op)->post(route('operator.predictions.questions.save', $prediction), [
                 'component_order' => 1,
-                'answers' => [$q1->id => 4, $q2->id => 4],
+                'answers' => $case['is_paud'] ? [$pq1->id => 4] : [$dq1->id => 4, $dq2->id => 4],
             ])->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]));
 
             $this->actingAs($op)->post(route('operator.predictions.documents.save', $prediction), [
@@ -1203,7 +1359,7 @@ class OperatorModuleTest extends TestCase
 
             $this->actingAs($op)->post(route('operator.predictions.questions.save', $prediction), [
                 'component_order' => 2,
-                'answers' => [$q3->id => 4, $q4->id => 4],
+                'answers' => $case['is_paud'] ? [$pq2->id => 4] : [$dq3->id => 4, $dq4->id => 4],
             ])->assertRedirect(route('operator.predictions.show', $prediction));
 
             $this->actingAs($op)->get(route('operator.predictions.show', $prediction))
@@ -1215,16 +1371,12 @@ class OperatorModuleTest extends TestCase
                 ->assertViewIs($prefix.'predictions.report');
         }
 
-        // Uncustomized units (e.g. TK) continue falling back to shared operator.* views seamlessly
-        $this->actingAs($tkOperator)->get(route('operator.dashboard'))->assertStatus(200)->assertViewIs('operator.dashboard');
-        $this->actingAs($tkOperator)->get(route('operator.standby'))->assertStatus(200)->assertViewIs('operator.standby');
-        $this->actingAs($tkOperator)->get(route('operator.drive.index'))->assertStatus(200)->assertViewIs('operator.drive.index');
-        $this->actingAs($tkOperator)->get(route('operator.predictions.index'))->assertStatus(200)->assertViewIs('operator.predictions.index');
-        $this->actingAs($tkOperator)->get(route('operator.predictions.history'))->assertStatus(200)->assertViewIs('operator.predictions.history');
-
         $this->assertSame('Drive Sekolah', Jenjang::Sd->driveLabel());
         $this->assertSame('Drive Sekolah', Jenjang::Smp->driveLabel());
         $this->assertSame('Drive Sekolah', Jenjang::Sma->driveLabel());
+        $this->assertSame('Drive Sekolah', Jenjang::Tpa->driveLabel());
+        $this->assertSame('Drive Sekolah', Jenjang::Paud->driveLabel());
+        $this->assertSame('Drive Sekolah', Jenjang::Tk->driveLabel());
         $this->assertSame('Simulasi Nilai', Jenjang::Sma->simulationLabel());
         $this->assertSame('Riwayat & Hasil', Jenjang::Sma->historyLabel());
     }

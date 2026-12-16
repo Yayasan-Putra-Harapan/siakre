@@ -57,6 +57,7 @@ Route::middleware(['auth', 'admin'])
     ->as('admin.')
     ->group(function (): void {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::post('/workflow/step-4', [DashboardController::class, 'completeWorkflowStep4'])->name('workflow.step4');
 
         // Profil & Keamanan Akun Administrator Yayasan
         Route::prefix('profile')->as('profile.')->group(function (): void {

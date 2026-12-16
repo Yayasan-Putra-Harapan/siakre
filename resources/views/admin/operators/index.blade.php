@@ -655,10 +655,6 @@
                     </button>
                 </div>
 
-                <div class="p-3.5 rounded-xl bg-[#EEF4FF] border border-[#B2CCFD] text-xs text-[#051847] leading-relaxed">
-                    <strong>Pola Undangan &amp; Keamanan Drive:</strong> Seluruh <strong>Drive Arsip &amp; Riwayat Prediksi SAW</strong> unit tetap utuh. Setelah disimpan, SIAKRE otomatis menerbitkan <strong>Tautan Undangan</strong> agar pegawai terkait bisa menyetel kata sandinya sendiri tanpa Admin harus mengetahui atau mengingat password operator.
-                </div>
-
                 @if ($mdmEnabled ?? false)
                     <div class="flex gap-2">
                         <button type="button"

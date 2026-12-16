@@ -85,6 +85,8 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
+        $workflowSteps = $operator->operatorWorkflowSteps();
+
         return view($this->resolveOperatorView($operator, 'dashboard'), [
             'operator' => $operator,
             'activeRegulation' => $activeRegulation,
@@ -97,6 +99,7 @@ class DashboardController extends Controller
             'revisionDocs' => $revisionDocs,
             'recentDocs' => $recentDocs,
             'notifications' => $notifications,
+            'workflowSteps' => $workflowSteps,
         ]);
     }
 }

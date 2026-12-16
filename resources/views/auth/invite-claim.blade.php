@@ -48,9 +48,6 @@
                     <h1 class="text-2xl font-extrabold text-white leading-tight tracking-tight">
                         Aktivasi Akses Operator Unit
                     </h1>
-                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                        Administrator Yayasan menugaskan Anda untuk membantu pengelolaan bukti fisik akreditasi BAN-PDM unit sekolah ini.
-                    </p>
                 </div>
 
                 <div class="p-4 rounded-xl bg-white/8 border border-white/15 space-y-2 text-xs text-slate-200">

@@ -583,6 +583,7 @@ class PredictionWizardController extends Controller
     public function history(Request $request): View
     {
         $operator = $request->user();
+        $operator->markOperatorWorkflowStep4IfReady();
         $unitId = $operator->activeUnitId();
         $view = $request->string('view', 'aktif')->value() === 'arsip' ? 'arsip' : 'aktif';
 
@@ -652,6 +653,10 @@ class PredictionWizardController extends Controller
     {
         $operator = $request->user();
         $this->ensurePredictionOwner($prediction, $operator);
+
+        if (! $request->session()->has('success')) {
+            $operator->markOperatorWorkflowStep4IfReady();
+        }
 
         $prediction->load(['regulation.components.criteria.questions', 'documents.component', 'documents.operator', 'answers', 'operator']);
         $regulation = $prediction->regulation;

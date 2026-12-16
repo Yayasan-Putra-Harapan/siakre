@@ -94,7 +94,7 @@
 
     <!-- 1. Clean Institutional Header (Full-Width Bar, Crisp Links + Outlined Login Cue) -->
     <header class="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-[#DCE5F6] select-none">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div class="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
 
             <!-- Foundation Brand Identity -->
             <a href="#top" class="flex items-center gap-3 group shrink-0">
@@ -179,7 +179,7 @@
             <div class="absolute -left-24 top-10 w-80 h-80 rounded-full bg-[#6091F4]/25 blur-3xl animate-pulse-glow pointer-events-none"></div>
             <div class="absolute -right-16 bottom-0 w-96 h-96 rounded-full bg-[#00A2E9]/20 blur-3xl pointer-events-none"></div>
 
-            <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
+            <div class="relative z-10 w-full px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
 
                     <!-- Left Narrative Column (7 Cols) -->
@@ -370,7 +370,7 @@
 
         <!-- 3. ASYMMETRIC BENTO GRID: "Apa Saja di Dalam SIAKRE?" (#isi-sistem) -->
         <section id="isi-sistem" class="py-12 sm:py-16">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div class="w-full px-4 sm:px-6 lg:px-8 space-y-8">
                 <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
                     <div class="space-y-2 max-w-2xl">
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]">
@@ -555,7 +555,7 @@
 
         <!-- 4. INTERACTIVE 6-UNIT EXPLORER (#lembaga - Split Selector + Dynamic Spotlight) -->
         <section id="lembaga" class="py-12 sm:py-16 bg-white border-y border-[#DCE5F6]">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div class="w-full px-4 sm:px-6 lg:px-8 space-y-8">
                 <div class="space-y-2 max-w-2xl">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#EEF4FF] text-[#1B4CB8] border border-[#C9DCFE]">
                         6 Satuan Pendidikan Naungan
@@ -657,7 +657,7 @@
 
         <!-- 5. ALUR PENYELESAIAN ADMIN & OPERATOR (Side-by-Side Connected Vertical Steppers) -->
         <section id="alur-kerja" class="py-12 sm:py-16">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div class="w-full px-4 sm:px-6 lg:px-8 space-y-8">
 
                 <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                     <div class="space-y-2 max-w-2xl">
@@ -785,34 +785,11 @@
     </button>
 
     <!-- 6. COMPACT INSTITUTIONAL FOOTER -->
-    <footer class="bg-[#051847] text-slate-300 border-t border-[#0F327F]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-white/10">
-                <div class="flex items-center gap-3.5">
-                    <div class="w-10 h-10 rounded-xl bg-white p-1 shrink-0 flex items-center justify-center">
-                        <img src="{{ asset('images/logo-putra-harapan.png') }}"
-                             alt="Logo Yayasan Putra Harapan"
-                             class="w-full h-full object-contain">
-                    </div>
-                    <div>
-                        <p class="text-sm sm:text-base font-extrabold text-white tracking-tight">SIAKRE &mdash; Yayasan Putra Harapan</p>
-                        <p class="text-xs text-[#C9DCFE]">Sistem Pengarsipan Dokumen &amp; Persiapan Akreditasi BAN-PDM (TPA, PAUD, TK, SD, SMP, SMA)</p>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-3">
-                    <button type="button"
-                            @click="focusLoginForm()"
-                            class="px-5 py-2.5 rounded-xl bg-white hover:bg-[#EEF4FF] text-[#051847] font-extrabold text-xs transition cursor-pointer">
-                        Masuk ke Portal &uarr;
-                    </button>
-                </div>
-            </div>
-
-            <div class="pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
-                <p>&copy; {{ date('Y') }} Lembaga Pengembangan Anak Yayasan Putra Harapan.</p>
-                <p>Metode Evaluasi: Simple Additive Weighting (SAW) &bull; Lingkup PAUD &amp; DASMEN BAN-PDM</p>
-            </div>
+    <footer class="bg-[#051847] text-slate-300 border-t border-[#0F327F] py-5 text-xs">
+        <div class="w-full px-4 sm:px-6 lg:px-8 text-center">
+            <p class="font-normal">
+                &copy; {{ date('Y') }} SIAKRE &mdash; Sistem Akreditasi Internal &amp; Pengarsipan Dokumen Yayasan Putra Harapan. Hak Cipta Dilindungi.
+            </p>
         </div>
     </footer>
 

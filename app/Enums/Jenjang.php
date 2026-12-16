@@ -155,9 +155,7 @@ enum Jenjang: string
     public function badgeClasses(): string
     {
         return match ($this) {
-            self::Tpa => 'bg-teal-100 text-teal-800 border-teal-200',
-            self::Paud => 'bg-sky-100 text-sky-800 border-sky-200',
-            self::Tk => 'bg-cyan-100 text-cyan-800 border-cyan-200',
+            self::Tpa, self::Paud, self::Tk => 'bg-[#FDF2F8] text-[#8E094E] border-[#F9A8D4]',
             self::Sd => 'bg-rose-100 text-rose-800 border-rose-200',
             self::Smp => 'bg-sky-100 text-sky-700 border-sky-300',
             self::Sma => 'bg-[#E8EFF3] text-[#16314A] border-[#A9BDC9]',
@@ -170,10 +168,10 @@ enum Jenjang: string
     public function logoPath(): string
     {
         return match ($this) {
+            self::Tpa, self::Paud, self::Tk => asset('images/logo-paud-putra-harapan.png'),
             self::Sd => asset('images/logo-sd-putra-harapan.jpg'),
             self::Smp => asset('images/logo-smp-putra-harapan.jpg'),
             self::Sma => asset('images/logo-sma-putra-harapan.jpg'),
-            default => asset('images/logo-putra-harapan.png'),
         };
     }
 
@@ -203,62 +201,24 @@ enum Jenjang: string
     public function themeColors(): array
     {
         return match ($this) {
-            self::Tpa => [
-                'primary' => '#0D9488',
-                'mid' => '#0F766E',
-                'dark' => '#115E59',
-                'deep' => '#134E4A',
-                'ink' => '#042F2E',
-                'light' => '#F0FDFA',
-                'tint_100' => '#CCFBF1',
-                'tint_200' => '#99F6E4',
-                'tint_300' => '#5EEAD4',
-                'tint_400' => '#2DD4BF',
-                'soft_border' => '#99F6E4',
-                'bg_tint' => '#F4FBFB',
-                'hero_gradient' => 'linear-gradient(135deg, #2DD4BF 0%, #0D9488 50%, #115E59 100%)',
-                'hover_shadow' => 'rgba(13, 148, 136, 0.12)',
-                'ring_shadow' => 'rgba(45, 212, 191, 0.25)',
-                'brand_red' => '#0D9488',
-                'scale_colors' => [1 => '#134E4A', 2 => '#115E59', 3 => '#0F766E', 4 => '#0D9488'],
-            ],
-            self::Paud => [
-                'primary' => '#009FE3',
-                'mid' => '#0B4274',
-                'dark' => '#062E51',
-                'deep' => '#062E51',
-                'ink' => '#041E36',
-                'light' => '#F0F9FF',
-                'tint_100' => '#E0F2FE',
-                'tint_200' => '#BAE6FD',
-                'tint_300' => '#7DD3FC',
-                'tint_400' => '#38BDF8',
-                'soft_border' => '#BAE6FD',
-                'bg_tint' => '#F3F8FC',
-                'hero_gradient' => 'linear-gradient(135deg, #38BDF8 0%, #009FE3 50%, #062E51 100%)',
-                'hover_shadow' => 'rgba(0, 159, 227, 0.12)',
-                'ring_shadow' => 'rgba(56, 189, 248, 0.25)',
-                'brand_red' => '#009FE3',
-                'scale_colors' => [1 => '#062E51', 2 => '#0B4274', 3 => '#0284C7', 4 => '#009FE3'],
-            ],
-            self::Tk => [
-                'primary' => '#0891B2',
-                'mid' => '#0E7490',
-                'dark' => '#155E75',
-                'deep' => '#164E63',
-                'ink' => '#083344',
-                'light' => '#ECFEFF',
-                'tint_100' => '#CFFAFE',
-                'tint_200' => '#A5F3FC',
-                'tint_300' => '#67E8F9',
-                'tint_400' => '#22D3EE',
-                'soft_border' => '#A5F3FC',
-                'bg_tint' => '#F2FCFD',
-                'hero_gradient' => 'linear-gradient(135deg, #22D3EE 0%, #0891B2 50%, #155E75 100%)',
-                'hover_shadow' => 'rgba(8, 145, 178, 0.12)',
-                'ring_shadow' => 'rgba(34, 211, 238, 0.25)',
-                'brand_red' => '#0891B2',
-                'scale_colors' => [1 => '#164E63', 2 => '#155E75', 3 => '#0E7490', 4 => '#0891B2'],
+            self::Tpa, self::Paud, self::Tk => [
+                'primary' => '#D81078',      // Official PAUD Terpadu Logo Magenta-Fuchsia
+                'mid' => '#B80D65',          // Rich Berry Magenta
+                'dark' => '#8E094E',         // Deep Mulberry Pink
+                'deep' => '#73063E',         // Deep Plum Magenta
+                'ink' => '#4A0327',          // Darkest Berry Ink
+                'light' => '#FDF2F8',        // Soft Rose Blush Tint
+                'tint_100' => '#FCE7F3',     // Pink Blush 100
+                'tint_200' => '#FBCFE8',     // Soft Blossom Pink 200
+                'tint_300' => '#F472B6',     // Bright Rose Pink
+                'tint_400' => '#EC4899',     // Vibrant Pink Accent
+                'soft_border' => '#F9A8D4',  // Crisp Pink Soft Border
+                'bg_tint' => '#FDF2F8',      // Clean Blush Surface
+                'hero_gradient' => 'linear-gradient(135deg, #EC4899 0%, #D81078 50%, #8E094E 100%)',
+                'hover_shadow' => 'rgba(216, 16, 120, 0.14)',
+                'ring_shadow' => 'rgba(236, 72, 153, 0.28)',
+                'brand_red' => '#D81078',
+                'scale_colors' => [1 => '#73063E', 2 => '#8E094E', 3 => '#B80D65', 4 => '#D81078'],
             ],
             self::Sd => [
                 'primary' => '#FF2626',      // Thunderbird 500

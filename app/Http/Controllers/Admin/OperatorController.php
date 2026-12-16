@@ -453,6 +453,7 @@ class OperatorController extends Controller
                             ->update([
                                 'school_unit_id' => null,
                                 'invite_claimed_at' => null,
+                                'workflow_state' => json_encode(['reset_at' => now()->toIso8601String()]),
                             ]);
 
                         OperatorInvitation::whereIn('user_id', $previousUserIds)
@@ -634,6 +635,7 @@ class OperatorController extends Controller
                     'school_unit_id' => null,
                     'invite_claimed_at' => null,
                 ]);
+                $operator->resetWorkflowProgress();
 
                 $this->invitationService->revokeActiveForUser($operator);
             });
@@ -682,8 +684,11 @@ class OperatorController extends Controller
         $revokePrevious = ($validated['assignment_action'] ?? 'add') === 'replace';
         $wasInactiveOperator = ! $employee->isOperator() || ! $employee->hasActiveOperatorAccess();
 
-        if ($wasInactiveOperator && $employee->invite_claimed_at !== null) {
-            $employee->forceFill(['invite_claimed_at' => null])->save();
+        if ($wasInactiveOperator) {
+            if ($employee->invite_claimed_at !== null) {
+                $employee->forceFill(['invite_claimed_at' => null])->save();
+            }
+            $employee->resetWorkflowProgress();
         }
 
         $assignment = $this->syncService->assignMdmEmployeeToUnit(

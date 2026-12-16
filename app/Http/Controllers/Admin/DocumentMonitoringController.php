@@ -163,6 +163,8 @@ class DocumentMonitoringController extends Controller
      */
     public function showPrediction(Request $request, AccreditationPrediction $prediction): View
     {
+        $request->user()?->markAdminWorkflowStep4IfReady();
+
         $data = $this->preparePredictionReviewData($prediction);
         $data['highlightDocumentId'] = $request->integer('highlight_document') ?: $request->integer('highlight');
 
@@ -174,6 +176,8 @@ class DocumentMonitoringController extends Controller
      */
     public function reportPrediction(Request $request, AccreditationPrediction $prediction): View
     {
+        $request->user()?->markAdminWorkflowStep4IfReady();
+
         $data = $this->preparePredictionReviewData($prediction);
         $data['autoPrint'] = $request->boolean('autoprint');
         $data['printedBy'] = $request->user()?->name ?? 'Administrator Yayasan';
