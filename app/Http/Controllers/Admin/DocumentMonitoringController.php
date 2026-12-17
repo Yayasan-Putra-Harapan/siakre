@@ -13,6 +13,7 @@ use App\Models\OperatorAssignment;
 use App\Models\User;
 use App\Notifications\DocumentVerifiedNotification;
 use App\Services\FilePreviewService;
+use App\Services\NotificationSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -323,6 +324,10 @@ class DocumentMonitoringController extends Controller
         }
 
         foreach ($recipients->unique('id') as $recipient) {
+            if ($document->prediction_id) {
+                NotificationSyncService::pruneRecipientSimulationVerification($recipient, (int) $document->prediction_id);
+            }
+
             $recipient->notify(new DocumentVerifiedNotification(
                 $document,
                 $request->user()->name
@@ -334,7 +339,8 @@ class DocumentMonitoringController extends Controller
             : route('admin.monitoring.index');
 
         return redirect($redirectTarget)
-            ->with('success', 'Status pemantauan dokumen "'.$document->document_title.'" berhasil diperbarui dan notifikasi dikirim ke operator.');
+            ->with('reviewed_document_id', $document->id)
+            ->with('success', 'Status pemantauan dokumen "'.$document->document_title.'" berhasil diperbarui dan ringkasan notifikasi simulasi diperbarui.');
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Models\AccreditationDocument;
 use App\Models\AccreditationPrediction;
 use App\Models\User;
 use App\Notifications\PredictionSubmittedNotification;
+use App\Services\NotificationSyncService;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
@@ -63,6 +64,8 @@ class SyncPredictionSubmissionToAdminJob
 
         $docsCount = $prediction->documents->count();
         foreach ($admins as $admin) {
+            NotificationSyncService::pruneAdminSimulationSubmission($admin, $prediction->id);
+
             $admin->notify(new PredictionSubmittedNotification(
                 $prediction,
                 $prediction->operator,

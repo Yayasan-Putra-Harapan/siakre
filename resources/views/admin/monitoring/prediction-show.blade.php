@@ -7,6 +7,7 @@
 @php
     $syncBadge = $prediction->adminSyncBadge();
     $submissionDate = $prediction->submitted_to_admin_at ?? $prediction->created_at;
+    $reviewedDocumentId = (int) session('reviewed_document_id', 0);
 @endphp
 
 <div class="space-y-6">
@@ -180,16 +181,34 @@
                     $compRevisi = $compDocs->where('status', \App\Enums\DocumentStatus::Revisi)->count();
                     $compMenunggu = $compDocs->where('status', \App\Enums\DocumentStatus::Menunggu)->count();
 
-                    // Check if any document in this component should be highlighted
+                    // Check if any document in this component should be highlighted or was just reviewed
                     $hasHighlight = $highlightDocumentId && $compDocs->contains('id', $highlightDocumentId);
+                    $hasReviewedDoc = $reviewedDocumentId > 0 && $compDocs->contains('id', $reviewedDocumentId);
+                    $defaultOpen = $cIdx === 0 || $hasHighlight || $hasReviewedDoc;
                 @endphp
 
-                <div x-data="{ expanded: {{ $cIdx === 0 || $hasHighlight ? 'true' : 'false' }} }"
+                <div x-data="{
+                        compKey: 'siakre_pred_{{ $prediction->id }}_comp_{{ $compOrder }}',
+                        expanded: {{ $defaultOpen ? 'true' : 'false' }},
+                        init() {
+                            const stored = sessionStorage.getItem(this.compKey);
+                            if ({{ $hasHighlight || $hasReviewedDoc ? 'true' : 'false' }}) {
+                                this.expanded = true;
+                                sessionStorage.setItem(this.compKey, '1');
+                            } else if (stored !== null) {
+                                this.expanded = stored === '1';
+                            }
+                        },
+                        toggleComp() {
+                            this.expanded = !this.expanded;
+                            sessionStorage.setItem(this.compKey, this.expanded ? '1' : '0');
+                        }
+                     }"
                      class="modern-card border border-[#DCE5F6] overflow-hidden transition shadow-2xs {{ $hasHighlight ? 'ring-2 ring-[#2563EB]' : '' }}">
                     
                     <!-- Component Accordion Header -->
                     <button type="button"
-                            @click="expanded = !expanded"
+                            @click="toggleComp()"
                             class="w-full p-4 sm:p-5 bg-white hover:bg-[#F5F8FE] transition text-left flex items-start justify-between gap-4 cursor-pointer select-none">
                         <div class="flex items-start gap-3 min-w-0">
                             <span class="w-7 h-7 rounded-lg bg-[#051847] text-white flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 shadow-2xs">
@@ -266,9 +285,10 @@
                                     @foreach ($compDocs as $doc)
                                         @php
                                             $isDocHighlighted = $highlightDocumentId && $doc->id === $highlightDocumentId;
+                                            $isJustReviewed = $reviewedDocumentId > 0 && $doc->id === $reviewedDocumentId;
                                         @endphp
                                         <div id="doc-{{ $doc->id }}"
-                                             class="p-4 rounded-xl bg-white border transition shadow-2xs space-y-3 {{ $isDocHighlighted ? 'border-[#2563EB] ring-2 ring-[#2563EB]/20 bg-[#EEF4FF]/50' : 'border-[#DCE5F6] hover:border-[#B2CCFD]' }}">
+                                             class="scroll-mt-24 p-4 rounded-xl bg-white border transition shadow-2xs space-y-3 {{ $isDocHighlighted ? 'border-[#2563EB] ring-2 ring-[#2563EB]/20 bg-[#EEF4FF]/50' : ($isJustReviewed ? 'border-emerald-300 ring-2 ring-emerald-500/20' : 'border-[#DCE5F6] hover:border-[#B2CCFD]') }}">
                                             
                                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                                 <div class="flex items-start gap-3 min-w-0">
@@ -300,6 +320,14 @@
 
                                                 <!-- Status Badge & Action Buttons -->
                                                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                                    @if ($isJustReviewed)
+                                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-600 text-white shadow-2xs">
+                                                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                                            </svg>
+                                                            <span>Tersimpan</span>
+                                                        </span>
+                                                    @endif
                                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border {{ $doc->status->badgeClasses() }}">
                                                         {{ $doc->status->label() }}
                                                     </span>
@@ -377,6 +405,7 @@
                                                       x-transition
                                                       method="POST"
                                                       action="{{ route('admin.monitoring.update-status', $doc) }}"
+                                                      @submit="sessionStorage.setItem('siakre_pred_{{ $prediction->id }}_scroll', JSON.stringify({ y: window.scrollY, docId: {{ $doc->id }} }))"
                                                       class="mt-3.5 p-4 sm:p-5 rounded-2xl bg-[#F5F8FE] border border-[#C9DCFE] space-y-4">
                                                     @csrf
                                                     @method('PATCH')
@@ -499,3 +528,48 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const storageKey = 'siakre_pred_{{ $prediction->id }}_scroll';
+        const raw = sessionStorage.getItem(storageKey);
+        const reviewedDocId = {{ $reviewedDocumentId }};
+
+        if (!raw && !reviewedDocId) {
+            return;
+        }
+
+        sessionStorage.removeItem(storageKey);
+
+        const restorePosition = function () {
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    const targetEl = parsed.docId ? document.getElementById('doc-' + parsed.docId) : null;
+                    if (targetEl) {
+                        targetEl.scrollIntoView({ behavior: 'auto', block: 'center' });
+                        return;
+                    }
+                    if (typeof parsed.y === 'number') {
+                        window.scrollTo(0, parsed.y);
+                        return;
+                    }
+                } catch (e) {}
+            }
+
+            if (reviewedDocId > 0) {
+                const el = document.getElementById('doc-' + reviewedDocId);
+                if (el) {
+                    el.scrollIntoView({ behavior: 'auto', block: 'center' });
+                }
+            }
+        };
+
+        // Run after Alpine initializes accordions so document height & offset are exact
+        requestAnimationFrame(function () {
+            setTimeout(restorePosition, 60);
+        });
+    });
+</script>
+@endpush
