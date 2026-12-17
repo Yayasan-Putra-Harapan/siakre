@@ -57,32 +57,32 @@
         'tpa' => [
             'label' => 'Taman Penitipan Anak',
             'desc' => 'Taman Penitipan Anak dengan Standar Pengasuhan Kasih Sayang & Nutrisi Tumbuh Kembang Optimal.',
-            'image' => asset('images/units/tpa.jpg'),
+            'image' => asset('images/logo-paud-putra-harapan.png') . '?v=' . (@filemtime(public_path('images/logo-paud-putra-harapan.png')) ?: '2'),
         ],
         'paud' => [
             'label' => 'Pendidikan Anak Usia Dini',
             'desc' => 'Pendidikan Anak Usia Dini Holistik Integratif berfokus pada Tumbuh Kembang Sehat & Ceria.',
-            'image' => asset('images/units/paud.jpg'),
+            'image' => asset('images/logo-paud-putra-harapan.png') . '?v=' . (@filemtime(public_path('images/logo-paud-putra-harapan.png')) ?: '2'),
         ],
         'tk' => [
             'label' => 'Taman Kanak-Kanak',
             'desc' => 'Stimulasi Perkembangan Motorik, Karakter Beriman, dan Lingkungan Bermain Ramah Anak.',
-            'image' => asset('images/units/tk.jpg'),
+            'image' => asset('images/logo-paud-putra-harapan.png') . '?v=' . (@filemtime(public_path('images/logo-paud-putra-harapan.png')) ?: '2'),
         ],
         'sd' => [
             'label' => 'Sekolah Dasar',
             'desc' => 'Fokus penguatan Literasi, Numerasi, dan Pembelajaran Berdiferensiasi sesuai Kurikulum Merdeka.',
-            'image' => asset('images/units/sd.jpg'),
+            'image' => asset('images/units/sd.jpg') . '?v=' . (@filemtime(public_path('images/units/sd.jpg')) ?: '1'),
         ],
         'smp' => [
             'label' => 'Sekolah Menengah Pertama',
             'desc' => 'Pengembangan Laboratorium Sains, Kepemimpinan Siswa, serta Iklim Lingkungan Belajar yang Inklusif.',
-            'image' => asset('images/units/smp.jpg'),
+            'image' => asset('images/units/smp.jpg') . '?v=' . (@filemtime(public_path('images/units/smp.jpg')) ?: '1'),
         ],
         'sma' => [
             'label' => 'Sekolah Menengah Atas',
             'desc' => 'Kesiapan Riset Akademik, Prestasi Unggulan Nasional, dan Budaya Refleksi Pendidik Berkelanjutan.',
-            'image' => asset('images/units/sma.jpg'),
+            'image' => asset('images/units/sma.jpg') . '?v=' . (@filemtime(public_path('images/units/sma.jpg')) ?: '1'),
         ],
     ];
 

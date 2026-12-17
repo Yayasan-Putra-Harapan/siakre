@@ -158,7 +158,10 @@
                     $activeCount = $activeAssignments->count();
                     $scope = $unit->jenjang->regulationScope();
                     $unitTheme = $unit->jenjang->themeColors();
-                    $unitImg = asset('images/units/' . strtolower($unit->jenjang->value) . '.jpg');
+                    $relUnitImg = in_array($unit->jenjang, [\App\Enums\Jenjang::Tpa, \App\Enums\Jenjang::Paud, \App\Enums\Jenjang::Tk], true)
+                        ? 'images/logo-paud-putra-harapan.png'
+                        : ('images/units/' . strtolower($unit->jenjang->value) . '.jpg');
+                    $unitImg = asset($relUnitImg) . '?v=' . (@filemtime(public_path($relUnitImg)) ?: '2');
                 @endphp
                 <div class="p-4 rounded-xl border border-[#DCE5F6] bg-white hover:border-[#6091F4] hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-3"
                      style="border-top: 3.5px solid {{ $unitTheme['primary'] }};">

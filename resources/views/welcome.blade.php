@@ -9,6 +9,9 @@
     foreach ($units as $unit) {
         $scope = $unit->regulationScope();
         $theme = $unit->themeColors();
+        $relImg = in_array($unit, [Jenjang::Tpa, Jenjang::Paud, Jenjang::Tk], true)
+            ? 'images/logo-paud-putra-harapan.png'
+            : ('images/units/' . strtolower($unit->value) . '.jpg');
         $unitMeta[$unit->value] = [
             'key' => $unit->value,
             'code' => $unit->label(),
@@ -17,7 +20,7 @@
             'scope_label' => $scope->label(),
             'scope_value' => $scope->value,
             'color' => $theme['primary'],
-            'img' => asset('images/units/' . strtolower($unit->value) . '.jpg'),
+            'img' => asset($relImg) . '?v=' . (@filemtime(public_path($relImg)) ?: '2'),
             'description' => match ($unit) {
                 Jenjang::Tpa  => 'Taman Penitipan Anak usia 0–6 tahun untuk layanan pengasuhan dan tumbuh kembang.',
                 Jenjang::Paud => 'Pendidikan Anak Usia Dini usia 2–4 tahun yang berfokus pada belajar sambil bermain.',
@@ -583,7 +586,10 @@
                                     @php
                                         $scope = $unit->regulationScope();
                                         $theme = $unit->themeColors();
-                                        $unitImg = asset('images/units/' . strtolower($unit->value) . '.jpg');
+                                        $relUnitImg = in_array($unit, [Jenjang::Tpa, Jenjang::Paud, Jenjang::Tk], true)
+                                            ? 'images/logo-paud-putra-harapan.png'
+                                            : ('images/units/' . strtolower($unit->value) . '.jpg');
+                                        $unitImg = asset($relUnitImg) . '?v=' . (@filemtime(public_path($relUnitImg)) ?: '2');
                                     @endphp
                                     <button type="button"
                                             @click="activeUnitKey = '{{ $unit->value }}'"
