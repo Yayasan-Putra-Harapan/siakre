@@ -1380,4 +1380,40 @@ class OperatorModuleTest extends TestCase
         $this->assertSame('Simulasi Nilai', Jenjang::Sma->simulationLabel());
         $this->assertSame('Riwayat & Hasil', Jenjang::Sma->historyLabel());
     }
+
+    public function test_tk_drive_folder_rename_and_https_reverse_proxy_form_urls_stay_secure(): void
+    {
+        $tkOperator = $this->createOperator(Jenjang::Tk, 'tk.https-drive');
+
+        $this->actingAs($tkOperator)->post(route('operator.drive.folders.store'), [
+            'name' => 'Folder Awal TK',
+            'description' => 'Keterangan lama',
+        ])->assertRedirect(route('operator.drive.index'));
+
+        $folder = ArchiveFolder::where('user_id', $tkOperator->id)->firstOrFail();
+
+        // Simulate reverse-proxy HTTPS request (like Cloudflare/Nginx -> Docker container)
+        $response = $this->actingAs($tkOperator)
+            ->withHeaders([
+                'X-Forwarded-Host' => 'siakre.putraharapan.my.id',
+                'X-Forwarded-Proto' => 'https',
+                'X-Forwarded-Port' => '443',
+            ])
+            ->get('http://siakre.putraharapan.my.id/operator/drive');
+
+        $response->assertStatus(200)
+            ->assertViewIs('operator.tk.drive.index')
+            ->assertSee('https://siakre.putraharapan.my.id/operator/drive/folders', false)
+            ->assertDontSee('http://siakre.putraharapan.my.id/operator/drive/folders', false)
+            ->assertSee('renameFolderAction', false);
+
+        // Renaming the folder via PUT updates name & description cleanly
+        $this->actingAs($tkOperator)->put(route('operator.drive.folders.update', $folder), [
+            'name' => 'Berkas Pembelajaran TK 2026',
+            'description' => 'Keterangan terbaru',
+        ])->assertRedirect();
+
+        $this->assertSame('Berkas Pembelajaran TK 2026', $folder->fresh()->name);
+        $this->assertSame('Keterangan terbaru', $folder->fresh()->description);
+    }
 }

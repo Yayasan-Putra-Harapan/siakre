@@ -16,6 +16,7 @@
         showFolderModal: false,
         showUploadModal: false,
         renameFolderId: null,
+        renameFolderAction: '',
         renameFolderName: '',
         renameFolderDesc: ''
      }">
@@ -212,7 +213,7 @@
 
                         <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
                             <button type="button"
-                                    @click="renameFolderId = {{ $folder->id }}; renameFolderName = @js($folder->name); renameFolderDesc = @js($folder->description ?? '')"
+                                    @click="renameFolderId = {{ $folder->id }}; renameFolderAction = @js(route('operator.drive.folders.update', $folder, false)); renameFolderName = @js($folder->name); renameFolderDesc = @js($folder->description ?? '')"
                                     class="font-semibold text-slate-500 hover:text-slate-900 cursor-pointer">
                                 Ubah Nama
                             </button>
@@ -236,7 +237,7 @@
     <!-- Rename Inline Modal -->
     <div x-show="renameFolderId !== null" x-transition class="thunderbird-card p-5" style="border-color: {{ $opTheme['primary'] }}; display: none;">
         <h3 class="text-sm font-bold text-slate-900 mb-3">Ubah Nama Folder</h3>
-        <form :action="'{{ url('/operator/drive/folders') }}/' + renameFolderId" method="POST" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+        <form :action="renameFolderAction" method="POST" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             @csrf
             @method('PUT')
             <div class="sm:col-span-5">
