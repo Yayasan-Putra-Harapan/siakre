@@ -92,7 +92,13 @@
         @csrf
         <input type="hidden" name="component_order" value="{{ $componentOrder }}">
 
+        @php
+            $deduplicatedEvidenceNotes = $activeComponent->deduplicatedEvidenceByCriterion($components ?? null);
+        @endphp
         @foreach ($activeComponent->criteria as $crit)
+            @php
+                $uniqueCritEvidence = $deduplicatedEvidenceNotes[$crit->id] ?? '';
+            @endphp
             <div class="thunderbird-card p-5 sm:p-6 space-y-4">
                 <div class="pb-3 border-b border-slate-100 space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
@@ -102,9 +108,9 @@
                         </span>
                     </div>
                     <h3 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">{{ $crit->title }}</h3>
-                    @if ($crit->required_document_note)
+                    @if ($uniqueCritEvidence !== '')
                         <p class="text-xs text-slate-500">
-                            <strong>Acuan Bukti:</strong> {{ $crit->required_document_note }}
+                            <strong>Acuan Bukti:</strong> {{ $uniqueCritEvidence }}
                         </p>
                     @endif
                 </div>

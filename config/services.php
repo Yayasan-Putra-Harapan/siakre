@@ -46,4 +46,15 @@ return [
         'auto_assign_mdm_operators' => filter_var(env('MDM_AUTO_ASSIGN_OPERATORS', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    'sso' => [
+        'enabled' => filter_var(env('SSO_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'base_url' => rtrim((string) env('SSO_BASE_URL', 'https://sso.putraharapan.my.id'), '/'),
+        'client_id' => env('SSO_CLIENT_ID'),
+        'client_secret' => env('SSO_CLIENT_SECRET'),
+        'redirect_uri' => env('SSO_REDIRECT_URI'),
+        'post_logout_redirect_uri' => env('SSO_POST_LOGOUT_REDIRECT_URI'),
+        'scopes' => trim((string) env('SSO_SCOPES', 'openid profile email mdm')),
+        'timeout' => (int) env('SSO_TIMEOUT', 10),
+    ],
+
 ];

@@ -270,11 +270,15 @@ class MasterDataSyncService
     public function upsertShadowUser(array $mdmUser): User
     {
         $masterId = (int) ($mdmUser['id'] ?? 0);
+        $ssoSub = $this->nullableString($mdmUser['sso_sub'] ?? null);
         $email = trim((string) ($mdmUser['email'] ?? ''));
         $username = $this->nullableString($mdmUser['username'] ?? null);
         $phone = $this->nullableString($mdmUser['karyawan']['telepon'] ?? ($mdmUser['karyawan']['no_hp'] ?? null));
 
-        $user = $masterId > 0 ? User::where('master_user_id', $masterId)->first() : null;
+        $user = $ssoSub !== null ? User::where('sso_sub', $ssoSub)->first() : null;
+        if ($user === null && $masterId > 0) {
+            $user = User::where('master_user_id', $masterId)->first();
+        }
         if ($user === null && $email !== '') {
             $user = User::where('email', $email)->first();
         }
@@ -300,6 +304,10 @@ class MasterDataSyncService
             'is_active' => array_key_exists('is_aktif', $mdmUser) ? (bool) $mdmUser['is_aktif'] : true,
             'master_synced_at' => now(),
         ];
+
+        if ($ssoSub !== null) {
+            $attributes['sso_sub'] = $ssoSub;
+        }
 
         if ($phone !== null) {
             $attributes['phone'] = $phone;

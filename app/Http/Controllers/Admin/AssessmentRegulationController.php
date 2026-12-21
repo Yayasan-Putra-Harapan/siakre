@@ -249,7 +249,7 @@ class AssessmentRegulationController extends Controller
             'components.*.criteria.*.code' => ['nullable', 'string', 'max:30'],
             'components.*.criteria.*.title' => ['required', 'string', 'max:1000'],
             'components.*.criteria.*.weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'components.*.criteria.*.required_document_note' => ['nullable', 'string', 'max:500'],
+            'components.*.criteria.*.required_document_note' => ['nullable', 'string', 'max:2000'],
             'components.*.criteria.*.questions' => ['required', 'array', 'min:1'],
             'components.*.criteria.*.questions.*.question_text' => ['required', 'string', 'max:1000'],
             'components.*.criteria.*.questions.*.is_auto_generated' => ['nullable', 'boolean'],
@@ -434,7 +434,7 @@ class AssessmentRegulationController extends Controller
             'components.*.criteria.*.code' => ['nullable', 'string', 'max:30'],
             'components.*.criteria.*.title' => ['required_with:components.*.criteria', 'string', 'max:1000'],
             'components.*.criteria.*.weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'components.*.criteria.*.required_document_note' => ['nullable', 'string', 'max:500'],
+            'components.*.criteria.*.required_document_note' => ['nullable', 'string', 'max:2000'],
             'components.*.criteria.*.questions' => ['nullable', 'array'],
             'components.*.criteria.*.questions.*.question_text' => ['required_with:components.*.criteria.*.questions', 'string', 'max:1000'],
         ], [

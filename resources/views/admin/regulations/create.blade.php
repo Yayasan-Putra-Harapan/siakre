@@ -728,7 +728,7 @@
                                                 'text-amber-900': ocrState === 'error'
                                             }">
                                             <span x-show="ocrState === 'inspecting'">Memeriksa Format Dokumen...</span>
-                                            <span x-show="ocrState === 'scanning'">Sedang Memindai Teks (In-Browser OCR)...</span>
+                                            <span x-show="ocrState === 'scanning'">Sedang Memindai Teks...</span>
                                             <span x-show="ocrState === 'done'">Pemindaian Teks Dokumen Berhasil</span>
                                             <span x-show="ocrState === 'ready'">Dokumen Teks Digital Siap Diproses</span>
                                             <span x-show="ocrState === 'error'">Status Pemindaian Teks Dokumen</span>

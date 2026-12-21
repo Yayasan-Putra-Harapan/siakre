@@ -95,16 +95,33 @@
                             <div class="min-w-0 flex-1">
                                 <p class="text-sm font-bold text-slate-900">{{ $draft->title }}</p>
                                 <p class="text-xs text-slate-500 mt-0.5">
-                                    Tahap: <strong>{{ $draft->current_step === 'questions' ? 'Isi Pertanyaan' : 'Upload Dokumen' }} Bagian {{ $draft->current_component_order }}</strong>
+                                    Tahap: <strong>{{ $draft->current_step === 'questions' ? 'Isi Pertanyaan' : 'Upload Dokumen' }} Komponen {{ $draft->current_component_order }}</strong>
                                 </p>
                             </div>
-                            <a href="{{ $draft->current_step === 'questions'
-                                    ? route('operator.predictions.questions', ['prediction' => $draft, 'component' => $draft->current_component_order])
-                                    : route('operator.predictions.documents', ['prediction' => $draft, 'component' => $draft->current_component_order]) }}"
-                               class="px-4 py-2 rounded-xl text-white text-xs font-bold transition shrink-0"
-                               style="background-color: {{ $opTheme['primary'] }};">
-                                Lanjutkan &rarr;
-                            </a>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <form method="POST"
+                                      action="{{ route('operator.predictions.destroy', $draft) }}"
+                                      data-confirm="Hapus draft simulasi &quot;{{ $draft->title }}&quot;? Berkas yang terpasang pada draft ini akan ikut dihapus."
+                                      data-confirm-title="Hapus Draft Simulasi"
+                                      data-confirm-button="Ya, Hapus"
+                                      data-confirm-variant="danger">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="from_view" value="index">
+                                    <button type="submit"
+                                            class="px-3.5 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-bold transition cursor-pointer">
+                                        Hapus
+                                    </button>
+                                </form>
+
+                                <a href="{{ $draft->current_step === 'questions'
+                                        ? route('operator.predictions.questions', ['prediction' => $draft, 'component' => $draft->current_component_order])
+                                        : route('operator.predictions.documents', ['prediction' => $draft, 'component' => $draft->current_component_order]) }}"
+                                   class="px-4 py-2 rounded-xl text-white text-xs font-bold transition shrink-0"
+                                   style="background-color: {{ $opTheme['primary'] }};">
+                                    Lanjutkan &rarr;
+                                </a>
+                            </div>
                         </div>
                     @endforeach
                 </div>

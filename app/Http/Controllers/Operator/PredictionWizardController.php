@@ -741,7 +741,14 @@ class PredictionWizardController extends Controller
 
         NotificationSyncService::deleteForPrediction($predictionId, $documentIds);
 
-        $redirectParams = $request->input('from_view') === 'arsip' ? ['view' => 'arsip'] : [];
+        $fromView = (string) $request->input('from_view', '');
+        if ($fromView === 'index') {
+            return redirect()
+                ->route('operator.predictions.index')
+                ->with('success', "Draft simulasi \"{$title}\" berhasil dihapus permanen.");
+        }
+
+        $redirectParams = $fromView === 'arsip' ? ['view' => 'arsip'] : [];
 
         return redirect()
             ->route('operator.predictions.history', $redirectParams)

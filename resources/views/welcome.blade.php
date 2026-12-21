@@ -351,7 +351,7 @@
                                 </button>
                             </form>
 
-                            @if (config('services.mdm.sso_login_url'))
+                            @if (app(\App\Services\OidcSsoService::class)->isEnabled() || config('services.mdm.sso_login_url'))
                                 <div class="mt-3">
                                     <a href="{{ route('sso.login') }}"
                                        class="w-full py-2.5 px-4 rounded-xl border border-[#C9DCFE] bg-[#EEF4FF]/70 hover:bg-[#EEF4FF] text-[#051847] font-bold text-xs transition flex items-center justify-center gap-2">

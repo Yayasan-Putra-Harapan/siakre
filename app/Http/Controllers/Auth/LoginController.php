@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\MasterDataClientService;
 use App\Services\MasterDataSyncService;
+use App\Services\OidcSsoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +17,8 @@ class LoginController extends Controller
 {
     public function __construct(
         private readonly MasterDataClientService $mdmClient,
-        private readonly MasterDataSyncService $syncService
+        private readonly MasterDataSyncService $syncService,
+        private readonly OidcSsoService $oidcSso
     ) {}
 
     /**
@@ -202,6 +204,7 @@ class LoginController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         $mdmToken = (string) $request->session()->get('mdm_token', '');
+        $wasSso = (bool) $request->session()->get('sso_authenticated', false);
 
         Auth::logout();
 
@@ -210,6 +213,10 @@ class LoginController extends Controller
 
         if ($mdmToken !== '' && $this->mdmClient->isEnabled()) {
             $this->mdmClient->logout($mdmToken);
+        }
+
+        if ($wasSso && $this->oidcSso->isEnabled()) {
+            return redirect()->away($this->oidcSso->buildLogoutUrl());
         }
 
         return redirect()->route('login')->with('status', 'Anda berhasil keluar dari sistem.');

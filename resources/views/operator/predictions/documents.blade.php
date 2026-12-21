@@ -1,7 +1,7 @@
 @extends('layouts.operator')
 
-@section('title', 'Upload Dokumen Bagian ' . $componentOrder . ' - ' . $prediction->title)
-@section('page_title', 'Upload Dokumen Bagian ' . $componentOrder)
+@section('title', 'Upload Dokumen Komponen ' . $componentOrder . ' - ' . $prediction->title)
+@section('page_title', 'Upload Dokumen Komponen ' . $componentOrder)
 
 @php
     $opUnit = $operator->resolvedSchoolUnit();
@@ -16,7 +16,7 @@
 
     <x-operator.page-header
         :title="$prediction->title"
-        subtitle="Upload atau pilih dokumen bukti dari Drive untuk Bagian {{ $componentOrder }}."
+        subtitle="Upload atau pilih dokumen bukti dari Drive untuk Komponen {{ $componentOrder }}."
         :backUrl="$isRepairMode ? route('operator.predictions.show', $prediction) : route('operator.predictions.index')"
         :backLabel="$isRepairMode ? 'Kembali ke Hasil' : 'Kembali ke Menu Simulasi'"
         :badge="$componentDocuments->count() . ' Berkas Terpasang'" />
@@ -28,7 +28,7 @@
              style="background: {{ $opTheme['hero_gradient'] ?? $opTheme['dark'] }};">
         <div class="space-y-1.5">
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white uppercase tracking-wider inline-block">
-                Bagian {{ $componentOrder }} dari {{ $totalComponents }}
+                Komponen {{ $componentOrder }} dari {{ $totalComponents }}
             </span>
             <h2 class="text-lg sm:text-xl font-extrabold text-white">{{ $activeComponent->name }}</h2>
             <p class="text-xs text-white/90">Minimal 1 dokumen terpasang untuk lanjut ke pertanyaan.</p>
@@ -40,10 +40,13 @@
     </section>
 
     <!-- Collapsible Checklist -->
-    <section class="thunderbird-card p-5 space-y-3.5" x-data="{ showChecklist: true }">
+    @php
+        $uniqueComponentEvidences = $activeComponent->uniqueEvidenceItems($components ?? null);
+    @endphp
+    <section class="thunderbird-card p-5 space-y-4" x-data="{ showChecklist: true }">
         <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <h3 class="text-sm font-bold text-slate-900">
-                Daftar Kebutuhan Bukti &mdash; Bagian {{ $componentOrder }}
+                Daftar Kebutuhan Bukti &mdash; Komponen {{ $componentOrder }}
             </h3>
             <button type="button" @click="showChecklist = !showChecklist"
                     class="px-3 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer">
@@ -51,21 +54,53 @@
             </button>
         </div>
 
-        <div x-show="showChecklist" x-transition class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            @foreach ($activeComponent->criteria as $crit)
-                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs space-y-1">
-                    <div class="flex items-center gap-2">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold text-white"
+        <div x-show="showChecklist" x-transition class="space-y-4">
+            <!-- Component-level Required Physical Evidence Box (matching Admin Review) -->
+            <div class="p-3.5 rounded-xl bg-[#FFFDF5] border border-amber-200/80 space-y-2.5">
+                <div class="flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span class="text-[10px] font-bold text-amber-900 uppercase tracking-wide">
+                        Dokumen Bukti Fisik Komponen {{ $componentOrder }}
+                    </span>
+                    <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                        {{ count($uniqueComponentEvidences) }} Item
+                    </span>
+                </div>
+
+                @if (count($uniqueComponentEvidences) > 0)
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        @foreach ($uniqueComponentEvidences as $evidenceItem)
+                            <div class="flex items-start gap-2 px-2.5 py-2 rounded-lg bg-white border border-amber-200/80 text-xs">
+                                <span class="w-4 h-4 rounded bg-amber-100 text-amber-800 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                                    {{ $loop->iteration }}
+                                </span>
+                                <span class="text-slate-700 font-medium leading-relaxed">{{ $evidenceItem }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <p class="text-[11px] text-slate-500 italic">
+                        {{ $componentOrder > 1
+                            ? 'Dokumen bukti fisik pada komponen ini sudah tercakup di komponen sebelumnya.'
+                            : 'Belum ada rincian dokumen bukti fisik pada komponen ini.' }}
+                    </p>
+                @endif
+            </div>
+
+            <!-- Criteria List inside Component -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                @foreach ($activeComponent->criteria as $crit)
+                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs flex items-start gap-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold text-white shrink-0 mt-0.5"
                               style="background-color: {{ $opTheme['dark'] }};">
                             {{ $crit->code ?: ('C'.$loop->iteration) }}
                         </span>
-                        <span class="font-bold text-slate-900 line-clamp-1">{{ $crit->title }}</span>
+                        <span class="font-bold text-slate-900 leading-snug">{{ $crit->title }}</span>
                     </div>
-                    <p class="text-[11px] text-slate-600 leading-relaxed">
-                        <strong>Bukti:</strong> {{ $crit->required_document_note ?: 'Dokumen pendukung kriteria '.$crit->code }}
-                    </p>
-                </div>
-            @endforeach
+                @endforeach
+            </div>
         </div>
     </section>
 
@@ -159,7 +194,7 @@
 
         <div class="thunderbird-card p-5 sm:p-7 space-y-6">
             <h3 class="text-base sm:text-lg font-extrabold text-slate-900 border-b border-slate-100 pb-3">
-                {{ $componentDocuments->isNotEmpty() ? 'Tambah Berkas Bagian '.$componentOrder : 'Upload Berkas Bagian '.$componentOrder }}
+                {{ $componentDocuments->isNotEmpty() ? 'Tambah Berkas Komponen '.$componentOrder : 'Upload Berkas Komponen '.$componentOrder }}
             </h3>
 
             <!-- Source 1: Device -->
@@ -280,7 +315,7 @@
         <!-- Bottom Action Bar -->
         <div class="thunderbird-card p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky bottom-4 z-20 bg-white/95 backdrop-blur-md shadow-lg">
             <p class="text-xs font-bold text-slate-800">
-                Bagian {{ $componentOrder }} dari {{ $totalComponents }} &bull; {{ $componentDocuments->count() }} File
+                Komponen {{ $componentOrder }} dari {{ $totalComponents }} &bull; {{ $componentDocuments->count() }} File
             </p>
 
             <div class="flex flex-wrap items-center gap-2.5 shrink-0">

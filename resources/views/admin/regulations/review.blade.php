@@ -63,42 +63,47 @@
              gradeAMin: {{ (float) ($rules['grade_a_min'] ?? 91) }},
              gradeBMin: {{ (float) ($rules['grade_b_min'] ?? 81) }},
              gradeCMin: {{ (float) ($rules['grade_c_min'] ?? 71) }},
-             components: @js($resolvedComponents).map(c => {
-                 const criteria = (c.criteria || []).map(k => ({
-                     ...k,
-                     expanded: false,
-                     deleted_questions: [],
-                     weight: k.weight ?? '',
-                     questions: (k.questions || []).map(q => ({
-                         ...q,
-                         sim_rating: parseFloat(q.sim_rating) || 4
-                     }))
-                 }));
-                 const seenEv = new Set();
-                 const evidenceItems = [];
-                 criteria.forEach(k => {
-                     String(k.required_document_note || '')
-                         .split(/[;\r\n]+/)
-                         .map(s => s.trim())
-                         .filter(Boolean)
-                         .forEach(item => {
-                             const key = item.toLowerCase();
-                             if (!seenEv.has(key)) {
-                                 seenEv.add(key);
-                                 evidenceItems.push(item);
-                             }
-                         });
+             components: (() => {
+                 const globalSeenEv = new Set();
+                 return @js($resolvedComponents).map(c => {
+                     const criteria = (c.criteria || []).map(k => ({
+                         ...k,
+                         expanded: false,
+                         deleted_questions: [],
+                         weight: k.weight ?? '',
+                         questions: (k.questions || []).map(q => ({
+                             ...q,
+                             sim_rating: parseFloat(q.sim_rating) || 4
+                         }))
+                     }));
+                     const evidenceItems = [];
+                     criteria.forEach((k, kIdx) => {
+                         const keptParts = [];
+                         String(k.required_document_note || '')
+                             .split(/[;\r\n]+/)
+                             .map(s => s.trim().replace(/[.;,]+$/, '').trim())
+                             .filter(Boolean)
+                             .forEach(item => {
+                                 const key = item.toLowerCase().replace(/\s+/g, ' ');
+                                 if (!globalSeenEv.has(key)) {
+                                     globalSeenEv.add(key);
+                                     evidenceItems.push({ text: item, crit_idx: kIdx });
+                                     keptParts.push(item);
+                                 }
+                             });
+                         k.required_document_note = keptParts.join('; ');
+                     });
+                     return {
+                         ...c,
+                         expanded: false,
+                         weight: c.weight ?? '',
+                         evidence_items: evidenceItems,
+                         deleted_evidence: [],
+                         deleted_criteria: [],
+                         criteria
+                     };
                  });
-                 return {
-                     ...c,
-                     expanded: false,
-                     weight: c.weight ?? '',
-                     evidence_items: evidenceItems,
-                     deleted_evidence: [],
-                     deleted_criteria: [],
-                     criteria
-                 };
-             }),
+             })(),
              get totalCriteria() {
                  return this.components.reduce((sum, c) => sum + ((c.criteria || []).length), 0);
              },
@@ -334,6 +339,7 @@
                      }
                      const [removed] = this.components[cIdx].criteria.splice(kIdx, 1);
                      this.components[cIdx].deleted_criteria.push({ item: removed, index: kIdx });
+                     this.syncComponentEvidence(this.components[cIdx]);
                  }
              },
              undoCriterion(cIdx) {
@@ -342,6 +348,7 @@
                  const { item, index } = stack.pop();
                  item.expanded = true;
                  this.components[cIdx].criteria.splice(Math.min(index, this.components[cIdx].criteria.length), 0, item);
+                 this.syncComponentEvidence(this.components[cIdx]);
                  this.resizeAllTextareas();
              },
              addQuestion(cIdx, kIdx) {
@@ -352,19 +359,30 @@
                  });
              },
              syncComponentEvidence(comp) {
-                 const joined = (comp.evidence_items || [])
-                     .map(s => String(s || '').trim())
-                     .filter(Boolean)
-                     .join('; ');
-                 (comp.criteria || []).forEach((crit, idx) => {
-                     crit.required_document_note = idx === 0 ? joined : '';
+                 const crits = comp.criteria || [];
+                 if (crits.length === 0) return;
+                 const buckets = crits.map(() => []);
+                 const seen = new Set();
+                 (comp.evidence_items || []).forEach(entry => {
+                     const raw = typeof entry === 'string' ? entry : (entry?.text || '');
+                     const clean = String(raw).trim().replace(/[.;,]+$/, '').trim();
+                     if (!clean) return;
+                     const key = clean.toLowerCase().replace(/\s+/g, ' ');
+                     if (seen.has(key)) return;
+                     seen.add(key);
+                     const rawIdx = typeof entry === 'object' && entry !== null ? Number(entry.crit_idx) : 0;
+                     const targetIdx = (!isNaN(rawIdx) && rawIdx >= 0 && rawIdx < crits.length) ? rawIdx : 0;
+                     buckets[targetIdx].push(clean);
+                 });
+                 crits.forEach((crit, idx) => {
+                     crit.required_document_note = buckets[idx].join('; ');
                  });
              },
              addEvidenceItem(comp) {
                  if (!Array.isArray(comp.evidence_items)) {
                      comp.evidence_items = [];
                  }
-                 comp.evidence_items.push('');
+                 comp.evidence_items.push({ text: '', crit_idx: 0 });
                  this.syncComponentEvidence(comp);
              },
              removeEvidenceItem(comp, eIdx) {
@@ -904,7 +922,7 @@
                                                 <span class="w-4 h-4 rounded bg-amber-100 text-amber-800 text-[10px] font-bold flex items-center justify-center shrink-0"
                                                       x-text="eIdx + 1"></span>
                                                 <input type="text"
-                                                       x-model="comp.evidence_items[eIdx]"
+                                                       x-model="comp.evidence_items[eIdx].text"
                                                        @input="syncComponentEvidence(comp)"
                                                        placeholder="Nama dokumen bukti fisik..."
                                                        class="flex-1 min-w-0 bg-transparent text-xs text-slate-700 focus:outline-none">
@@ -919,7 +937,8 @@
                                     </div>
                                 </template>
                                 <template x-if="(comp.evidence_items || []).length === 0">
-                                    <p class="text-[11px] text-slate-400 italic">Belum ada rincian dokumen bukti fisik. Klik "+ Tambah Dokumen" untuk menambahkan.</p>
+                                    <p class="text-[11px] text-slate-400 italic"
+                                       x-text="cIdx > 0 ? 'Dokumen bukti fisik pada komponen ini sudah tercakup di komponen sebelumnya. Klik &quot;+ Tambah Dokumen&quot; jika ingin menambah bukti khusus.' : 'Belum ada rincian dokumen bukti fisik. Klik &quot;+ Tambah Dokumen&quot; untuk menambahkan.'"></p>
                                 </template>
                             </div>
 
