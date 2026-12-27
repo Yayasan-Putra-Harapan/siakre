@@ -32,9 +32,11 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->name('login.submit');
     Route::get('/sso/login', [SsoController::class, 'redirect'])->name('sso.login');
+    Route::get('/auth/redirect', [SsoController::class, 'redirect'])->name('sso.redirect');
 });
 
 Route::get('/sso/callback', [SsoController::class, 'callback'])->name('sso.callback');
+Route::get('/auth/callback', [SsoController::class, 'callback'])->name('sso.auth-callback');
 Route::get('/invite/{token}', [OperatorInviteController::class, 'show'])->name('operator.invite.show');
 Route::post('/invite/{token}', [OperatorInviteController::class, 'claim'])->name('operator.invite.claim');
 

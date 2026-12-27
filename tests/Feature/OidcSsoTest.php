@@ -144,7 +144,7 @@ PEM);
             'sso_state' => 'valid-state-abc',
             'sso_nonce' => $nonce,
             'sso_code_verifier' => 'verifier-abc-123',
-        ])->get(route('sso.callback', [
+        ])->get(route('sso.auth-callback', [
             'state' => 'valid-state-abc',
             'code' => 'auth-code-123',
         ]));
