@@ -297,6 +297,76 @@ PEM);
         $this->assertGuest();
     }
 
+    public function test_sso_enabled_mode_blocks_unassigned_teacher_and_shows_sso_whitelist_ui(): void
+    {
+        $this->get(route('login'))
+            ->assertStatus(200)
+            ->assertSee('Masuk melalui SSO Portal Yayasan')
+            ->assertDontSee('atau masuk langsung (cadangan)');
+
+        $teacherNonce = 'nonce-unassigned-teacher';
+        $teacherIdToken = $this->signIdToken([
+            'iss' => 'https://sso.putraharapan.my.id',
+            'aud' => 'siakre-client-id',
+            'sub' => '777',
+            'name' => 'Guru Biasa',
+            'email' => 'guru.biasa@putraharapan.my.id',
+            'role' => 'guru',
+            'roles' => ['guru'],
+            'is_aktif' => true,
+            'nonce' => $teacherNonce,
+            'iat' => time() - 5,
+            'exp' => time() + 600,
+        ]);
+
+        Http::fake([
+            'https://sso.putraharapan.my.id/oauth/token' => Http::response([
+                'token_type' => 'Bearer',
+                'access_token' => 'tok-teacher',
+                'id_token' => $teacherIdToken,
+            ], 200),
+            'https://sso.putraharapan.my.id/.well-known/jwks.json' => Http::response($this->jwksPayload, 200),
+        ]);
+
+        // Unassigned teacher is authenticated by SSO, then rejected cleanly by SIAKRE access whitelist
+        $this->withSession([
+            'sso_state' => 'state-teacher',
+            'sso_nonce' => $teacherNonce,
+            'sso_code_verifier' => 'verifier-teacher',
+        ])->get(route('sso.auth-callback', [
+            'state' => 'state-teacher',
+            'code' => 'code-teacher',
+        ]))->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+
+        // Admin operators page displays SSO whitelist notice instead of password-creation invite UI
+        $admin = User::factory()->create([
+            'name' => 'Admin Yayasan',
+            'email' => 'admin.ui@putraharapan.my.id',
+            'role' => UserRole::Admin,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->withSession([
+                'generated_invite' => [
+                    'operator_name' => 'Guru TK',
+                    'operator_email' => 'guru.tk.3@putraharapan.my.id',
+                    'unit_name' => 'TK Putra Harapan',
+                    'url' => 'https://siakre.putraharapan.my.id/invite/dummy',
+                    'whatsapp_message' => 'dummy',
+                    'expires_at_label' => '3 Jan 2027',
+                ],
+            ])
+            ->get(route('admin.operators.index'))
+            ->assertStatus(200)
+            ->assertSee('Akses Operator Diaktifkan (Login SSO)')
+            ->assertSee('Salin Pemberitahuan Akses')
+            ->assertDontSee('Tautan Undangan Operator Siap Dikirim');
+    }
+
     /**
      * @param  array<string, mixed>  $claims
      */

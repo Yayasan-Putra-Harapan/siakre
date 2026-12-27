@@ -101,29 +101,41 @@
         </div>
     </section>
 
+    @php
+        $ssoEnabled = app(\App\Services\OidcSsoService::class)->isEnabled();
+    @endphp
     @if (session('generated_invite'))
         @php
             $invite = session('generated_invite');
+            $isSsoNotice = $ssoEnabled || (bool) ($invite['sso_mode'] ?? false);
+            $flashUrl = $isSsoNotice ? route('login') : $invite['url'];
+            $flashMessage = $isSsoNotice
+                ? "Halo {$invite['operator_name']},\nAnda telah ditugaskan sebagai Operator Akreditasi unit *{$invite['unit_name']}* pada portal *SIAKRE Yayasan Putra Harapan*.\n\nSilakan buka portal SIAKRE berikut lalu klik *Masuk melalui SSO Portal Yayasan* menggunakan akun & kata sandi SSO Yayasan Anda:\n{$flashUrl}"
+                : ($invite['whatsapp_message'] ?? $invite['url']);
         @endphp
         <section class="modern-card p-5 sm:p-6 bg-gradient-to-r from-[#EEF4FF] via-white to-[#F5F8FE] border-[#6091F4] shadow-md space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="space-y-1">
                     <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#2563EB] text-white">
-                        <span>Tautan Undangan Operator Siap Dikirim</span>
+                        <span>{{ $isSsoNotice ? 'Akses Operator Diaktifkan (Login SSO)' : 'Tautan Undangan Operator Siap Dikirim' }}</span>
                     </div>
                     <h2 class="text-base sm:text-lg font-extrabold text-[#051847]">
                         {{ $invite['operator_name'] }} &bull; {{ $invite['unit_name'] }}
                     </h2>
                     <p class="text-xs text-slate-600">
-                        Kirimkan tautan di bawah kepada <strong>{{ $invite['operator_name'] }}</strong> ({{ $invite['operator_email'] }}) agar yang bersangkutan dapat membuat kata sandinya sendiri. Berlaku hingga <strong>{{ $invite['expires_at_label'] }}</strong> (sekali pakai).
+                        @if ($isSsoNotice)
+                            Akses unit telah diaktifkan untuk <strong>{{ $invite['operator_name'] }}</strong> ({{ $invite['operator_email'] }}). Yang bersangkutan dapat langsung masuk melalui tombol <strong>Masuk melalui SSO Portal Yayasan</strong> tanpa perlu membuat kata sandi baru.
+                        @else
+                            Kirimkan tautan di bawah kepada <strong>{{ $invite['operator_name'] }}</strong> ({{ $invite['operator_email'] }}) agar yang bersangkutan dapat membuat kata sandinya sendiri. Berlaku hingga <strong>{{ $invite['expires_at_label'] }}</strong> (sekali pakai).
+                        @endif
                     </p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button type="button"
-                            @click="copyText({{ \Illuminate\Support\Js::from($invite['whatsapp_message'] ?? $invite['url']) }}, 'flash-url')"
+                            @click="copyText({{ \Illuminate\Support\Js::from($flashMessage) }}, 'flash-url')"
                             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#051847] hover:bg-[#1B4CB8] text-white font-bold text-xs shadow-2xs transition cursor-pointer">
-                        <span x-text="copiedKey === 'flash-url' ? 'Link Undangan Tersalin!' : 'Salin Link Undangan'"></span>
+                        <span x-text="copiedKey === 'flash-url' ? 'Tersalin!' : {{ $isSsoNotice ? "'Salin Pemberitahuan Akses'" : "'Salin Link Undangan'" }}"></span>
                     </button>
                 </div>
             </div>
@@ -131,7 +143,7 @@
             <div class="flex items-center gap-2">
                 <input type="text"
                        readonly
-                       value="{{ $invite['url'] }}"
+                       value="{{ $flashUrl }}"
                        onclick="this.select()"
                        class="w-full px-3.5 py-2 rounded-xl border border-[#C9DCFE] bg-white text-xs font-mono text-[#051847] focus:outline-none">
             </div>
@@ -231,7 +243,14 @@
                                                 </div>
 
                                                 <div class="flex items-center gap-1 shrink-0">
-                                                    @if ($holderInviteUrl)
+                                                    @if ($ssoEnabled)
+                                                        <button type="button"
+                                                                @click="copyText({{ \Illuminate\Support\Js::from("Halo {$holder->name},\nAnda telah ditugaskan sebagai Operator Akreditasi unit *{$unit->displayName()}* pada portal *SIAKRE Yayasan Putra Harapan*.\n\nSilakan buka portal SIAKRE berikut lalu klik *Masuk melalui SSO Portal Yayasan* menggunakan akun & kata sandi SSO Yayasan Anda:\n" . route('login')) }}, 'card-' + {{ $holder->id }})"
+                                                                class="px-2 py-0.5 rounded bg-[#EEF4FF] hover:bg-[#C9DCFE] text-[#1B4CB8] border border-[#C9DCFE] text-[10px] font-bold transition cursor-pointer"
+                                                                title="Salin pemberitahuan login SSO">
+                                                            <span x-text="copiedKey === 'card-' + {{ $holder->id }} ? 'Tersalin!' : 'Salin Info SSO'"></span>
+                                                        </button>
+                                                    @elseif ($holderInviteUrl)
                                                         <button type="button"
                                                                 @click="copyText({{ \Illuminate\Support\Js::from($holderInvitePayload) }}, 'card-' + {{ $holder->id }})"
                                                                 class="px-2 py-0.5 rounded bg-[#EEF4FF] hover:bg-[#C9DCFE] text-[#1B4CB8] border border-[#C9DCFE] text-[10px] font-bold transition cursor-pointer"
@@ -428,7 +447,9 @@
                                                 {{ $operator->is_active ? 'Aktif' : 'Nonaktif' }}
                                             </button>
                                         </form>
-                                        @if ($operator->hasClaimedInvitePassword())
+                                        @if ($ssoEnabled && $operator->is_active)
+                                            <span class="text-[9px] font-semibold text-[#1B4CB8]">Login via SSO</span>
+                                        @elseif ($operator->hasClaimedInvitePassword())
                                             <span class="text-[9px] font-semibold text-emerald-700">Sandi Teraktivasi</span>
                                         @elseif ($operator->pendingInvitation)
                                             <span class="text-[9px] font-semibold text-amber-600">Menunggu Klaim</span>
@@ -441,23 +462,32 @@
                                         $pendingPayload = $operator->pendingInvitation?->whatsappMessage() ?? $pendingUrl;
                                     @endphp
                                     <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                                        @if ($pendingUrl)
+                                        @if ($ssoEnabled && $operator->is_active)
                                             <button type="button"
-                                                    @click="copyText({{ \Illuminate\Support\Js::from($pendingPayload) }}, 'row-' + {{ $operator->id }})"
+                                                    @click="copyText({{ \Illuminate\Support\Js::from("Halo {$operator->name},\nAnda telah ditugaskan sebagai Operator Akreditasi unit *{$operator->effectiveSchoolName()}* pada portal *SIAKRE Yayasan Putra Harapan*.\n\nSilakan buka portal SIAKRE berikut lalu klik *Masuk melalui SSO Portal Yayasan* menggunakan akun & kata sandi SSO Yayasan Anda:\n" . route('login')) }}, 'row-' + {{ $operator->id }})"
                                                     class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-[#EEF4FF] hover:bg-[#C9DCFE] text-[#1B4CB8] text-xs font-bold shadow-2xs transition cursor-pointer"
-                                                    title="Salin teks dan link undangan aktivasi">
-                                                <span x-text="copiedKey === 'row-' + {{ $operator->id }} ? 'Tersalin!' : 'Salin Link Undangan'"></span>
+                                                    title="Salin pemberitahuan login SSO">
+                                                <span x-text="copiedKey === 'row-' + {{ $operator->id }} ? 'Tersalin!' : 'Salin Info SSO'"></span>
                                             </button>
-                                        @endif
-                                        @if ($operator->is_active)
-                                            <form method="POST" action="{{ route('admin.operators.invite', $operator) }}">
-                                                @csrf
-                                                <button type="submit"
-                                                        class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-white hover:bg-[#EEF4FF] text-[#1B4CB8] text-xs font-semibold shadow-2xs transition cursor-pointer"
-                                                        title="Buat atau perbarui link undangan aktivasi akun">
-                                                    {{ $pendingUrl ? 'Perbarui Link' : ($operator->hasClaimedInvitePassword() ? 'Reset Link' : 'Buat Link') }}
+                                        @else
+                                            @if ($pendingUrl)
+                                                <button type="button"
+                                                        @click="copyText({{ \Illuminate\Support\Js::from($pendingPayload) }}, 'row-' + {{ $operator->id }})"
+                                                        class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-[#EEF4FF] hover:bg-[#C9DCFE] text-[#1B4CB8] text-xs font-bold shadow-2xs transition cursor-pointer"
+                                                        title="Salin teks dan link undangan aktivasi">
+                                                    <span x-text="copiedKey === 'row-' + {{ $operator->id }} ? 'Tersalin!' : 'Salin Link Undangan'"></span>
                                                 </button>
-                                            </form>
+                                            @endif
+                                            @if ($operator->is_active)
+                                                <form method="POST" action="{{ route('admin.operators.invite', $operator) }}">
+                                                    @csrf
+                                                    <button type="submit"
+                                                            class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-white hover:bg-[#EEF4FF] text-[#1B4CB8] text-xs font-semibold shadow-2xs transition cursor-pointer"
+                                                            title="Buat atau perbarui link undangan aktivasi akun">
+                                                        {{ $pendingUrl ? 'Perbarui Link' : ($operator->hasClaimedInvitePassword() ? 'Reset Link' : 'Buat Link') }}
+                                                    </button>
+                                                </form>
+                                            @endif
                                         @endif
                                         <a href="{{ route('admin.operators.edit', $operator) }}"
                                            class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-white hover:bg-[#F5F8FE] text-slate-700 text-xs font-semibold shadow-2xs transition"
@@ -556,20 +586,28 @@
                                     $mobilePendingUrl = $operator->pendingInvitation?->claimUrl();
                                     $mobilePendingPayload = $operator->pendingInvitation?->whatsappMessage() ?? $mobilePendingUrl;
                                 @endphp
-                                @if ($mobilePendingUrl)
+                                @if ($ssoEnabled && $operator->is_active)
                                     <button type="button"
-                                            @click="copyText({{ \Illuminate\Support\Js::from($mobilePendingPayload) }}, 'mob-' + {{ $operator->id }})"
+                                            @click="copyText({{ \Illuminate\Support\Js::from("Halo {$operator->name},\nAnda telah ditugaskan sebagai Operator Akreditasi unit *{$operator->effectiveSchoolName()}* pada portal *SIAKRE Yayasan Putra Harapan*.\n\nSilakan buka portal SIAKRE berikut lalu klik *Masuk melalui SSO Portal Yayasan* menggunakan akun & kata sandi SSO Yayasan Anda:\n" . route('login')) }}, 'mob-' + {{ $operator->id }})"
                                             class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-[#EEF4FF] text-[#1B4CB8] font-bold text-xs shadow-2xs cursor-pointer">
-                                        <span x-text="copiedKey === 'mob-' + {{ $operator->id }} ? 'Tersalin!' : 'Salin Link Undangan'"></span>
+                                        <span x-text="copiedKey === 'mob-' + {{ $operator->id }} ? 'Tersalin!' : 'Salin Info SSO'"></span>
                                     </button>
-                                @endif
-                                @if ($operator->is_active)
-                                    <form method="POST" action="{{ route('admin.operators.invite', $operator) }}">
-                                        @csrf
-                                        <button type="submit" class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-white text-[#1B4CB8] font-semibold text-xs shadow-2xs cursor-pointer">
-                                            {{ $mobilePendingUrl ? 'Perbarui Link' : 'Link Undangan' }}
+                                @else
+                                    @if ($mobilePendingUrl)
+                                        <button type="button"
+                                                @click="copyText({{ \Illuminate\Support\Js::from($mobilePendingPayload) }}, 'mob-' + {{ $operator->id }})"
+                                                class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-[#EEF4FF] text-[#1B4CB8] font-bold text-xs shadow-2xs cursor-pointer">
+                                            <span x-text="copiedKey === 'mob-' + {{ $operator->id }} ? 'Tersalin!' : 'Salin Link Undangan'"></span>
                                         </button>
-                                    </form>
+                                    @endif
+                                    @if ($operator->is_active)
+                                        <form method="POST" action="{{ route('admin.operators.invite', $operator) }}">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-white text-[#1B4CB8] font-semibold text-xs shadow-2xs cursor-pointer">
+                                                {{ $mobilePendingUrl ? 'Perbarui Link' : 'Link Undangan' }}
+                                            </button>
+                                        </form>
+                                    @endif
                                 @endif
                                 <a href="{{ route('admin.operators.edit', $operator) }}"
                                    class="px-2.5 py-1 rounded-lg border border-[#C9DCFE] bg-white hover:bg-[#F5F8FE] text-slate-700 font-semibold text-xs shadow-2xs">

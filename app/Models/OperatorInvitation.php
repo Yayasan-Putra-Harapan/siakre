@@ -86,13 +86,22 @@ class OperatorInvitation extends Model
      */
     public function whatsappMessage(): ?string
     {
+        $name = $this->user?->name ?? 'Bapak/Ibu Operator';
+        $unitName = $this->schoolUnit?->displayName() ?? 'Satuan Pendidikan Putra Harapan';
+
+        if (app(\App\Services\OidcSsoService::class)->isEnabled()) {
+            $portalUrl = route('login');
+
+            return "Halo {$name},\n"
+                ."Anda telah ditugaskan sebagai Operator Akreditasi unit *{$unitName}* pada portal *SIAKRE Yayasan Putra Harapan*.\n\n"
+                ."Silakan buka portal SIAKRE berikut lalu klik *Masuk melalui SSO Portal Yayasan* menggunakan akun & kata sandi SSO Yayasan Anda:\n"
+                ."{$portalUrl}";
+        }
+
         $url = $this->claimUrl();
         if ($url === null) {
             return null;
         }
-
-        $name = $this->user?->name ?? 'Bapak/Ibu Operator';
-        $unitName = $this->schoolUnit?->displayName() ?? 'Satuan Pendidikan Putra Harapan';
 
         return "Halo {$name},\n"
             ."Anda telah ditugaskan sebagai Operator Akreditasi unit *{$unitName}* pada portal *SIAKRE Yayasan Putra Harapan*.\n\n"
