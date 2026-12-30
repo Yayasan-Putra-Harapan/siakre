@@ -154,7 +154,7 @@
             <div class="p-3 rounded-xl border border-[#C9DCFE] bg-[#EEF4FF]/60">
                 <span class="block text-[10px] font-bold uppercase text-slate-500">Skor Simulasi SAW</span>
                 <span class="text-xl font-extrabold text-[#051847] font-mono mt-0.5 block">
-                    {{ $prediction->final_score ? number_format((float) $prediction->final_score, 1) . '%' : '-' }}
+                    {{ $prediction->final_score ? round((float) $prediction->final_score) : '-' }}
                 </span>
             </div>
             <div class="p-3 rounded-xl border border-[#C9DCFE] bg-[#EEF4FF]/60">

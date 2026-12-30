@@ -115,7 +115,7 @@
             'has_simulation' => (bool) ($summary['has_simulation'] ?? false),
             'is_outdated' => $isOutdated,
             'has_docs' => ! $isOutdated && $latestTotal > 0,
-            'score' => $summary['avg_score'] > 0 ? number_format((float) $summary['avg_score'], 1) : '-',
+            'score' => $summary['avg_score'] > 0 ? (string) round((float) $summary['avg_score']) : '-',
             'docs' => $docsLabel,
             'desc' => $meta['desc'],
             'npsn' => $summary['npsn'] ?? '-',
@@ -150,10 +150,10 @@
                 'has_simulation' => $hasSim,
                 'is_outdated' => $isOutdated,
                 'outdated_reg_title' => $summary['outdated_regulation_title'] ?? 'Pedoman Lama',
-                'outdated_score_display' => $outdatedScore !== null ? number_format((float) $outdatedScore, 1) . '%' : '-',
+                'outdated_score_display' => $outdatedScore !== null ? (string) round((float) $outdatedScore) : '-',
                 'active_regulation' => $summary['active_regulation'] ?? null,
                 'score_exact' => $scoreExact,
-                'score_display' => $hasSim && $scoreExact > 0 ? number_format($scoreExact, 1) . '%' : '-',
+                'score_display' => $hasSim && $scoreExact > 0 ? (string) round($scoreExact) : '-',
                 'bar_pct' => $hasSim ? (int) min(100, max(4, round($scoreExact))) : 0,
                 'predicted_grade' => $summary['predicted_grade'],
                 'grade_color' => $summary['grade_color'],
@@ -245,7 +245,7 @@
         get scopeAvgSawDisplay() {
             if (this.simulatedRankedUnits.length === 0) return '-';
             const sum = this.simulatedRankedUnits.reduce((acc, u) => acc + u.score_exact, 0);
-            return (sum / this.simulatedRankedUnits.length).toFixed(1) + '%';
+            return Math.round(sum / this.simulatedRankedUnits.length).toString();
         }
      }"
      class="space-y-8 sm:space-y-10">

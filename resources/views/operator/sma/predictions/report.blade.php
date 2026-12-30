@@ -11,11 +11,11 @@
     $components = $regulation?->components->sortBy('sort_order')->values() ?? collect();
     $simulationDate = $prediction->calculated_at ?? $prediction->created_at;
     $rawScore = min(100, max(0, (float) $prediction->final_score));
-    $scorePctFormatted = number_format($rawScore, 1);
+    $scorePctFormatted = (string) round($rawScore);
 
-    $headlineText = $recommendations['headline'] ?? ('Skor Akhir: ' . $scorePctFormatted . '%');
-    $headlineText = preg_replace_callback('/\b(\d+)\.(\d{2,})\b/', static function (array $matches): string {
-        return number_format((float) ($matches[1] . '.' . $matches[2]), 1);
+    $headlineText = $recommendations['headline'] ?? ('Skor Akhir: ' . $scorePctFormatted);
+    $headlineText = preg_replace_callback('/\b(\d+(?:\.\d+)?)\s*%/', static function (array $matches): string {
+        return (string) round((float) $matches[1]);
     }, (string) $headlineText);
 @endphp
 <!DOCTYPE html>
@@ -176,7 +176,7 @@
             <div class="flex items-center gap-3 shrink-0">
                 <div class="px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-center">
                     <span class="block text-[10px] font-bold uppercase text-slate-500">Skor Akhir</span>
-                    <span class="text-2xl font-extrabold font-mono text-slate-900">{{ $scorePctFormatted }}%</span>
+                    <span class="text-2xl font-extrabold font-mono text-slate-900">{{ $scorePctFormatted }}</span>
                 </div>
                 <div class="px-4 py-2.5 rounded-xl border text-center text-white" style="background-color: {{ $opTheme['dark'] }};">
                     <span class="block text-[10px] font-bold uppercase text-white/80">Predikat</span>

@@ -107,7 +107,7 @@
                     <div class="p-3 rounded-xl bg-white border border-[#DCE5F6] shadow-2xs">
                         <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Skor Mandiri</span>
                         <span class="font-extrabold tracking-tight text-2xl font-bold text-[#051847] mt-0.5 block font-mono">
-                            {{ $prediction->final_score ? number_format((float) $prediction->final_score, 1) . '%' : '-' }}
+                            {{ $prediction->final_score ? round((float) $prediction->final_score) : '-' }}
                         </span>
                     </div>
                     <div class="p-3 rounded-xl bg-white border border-[#DCE5F6] shadow-2xs">

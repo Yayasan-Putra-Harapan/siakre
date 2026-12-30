@@ -998,7 +998,8 @@ class OperatorModuleTest extends TestCase
             ->assertStatus(200)
             ->assertSee('logo-smp-putra-harapan.jpg')
             ->assertSee('#38BDF8')
-            ->assertSee('93.8%');
+            ->assertSee('94')
+            ->assertDontSee('93.8%');
 
         $this->actingAs($smpOperator)->get(route('operator.predictions.history'))
             ->assertStatus(200)
@@ -1122,7 +1123,8 @@ class OperatorModuleTest extends TestCase
             ->assertViewIs('operator.sma.predictions.show')
             ->assertSee('logo-sma-putra-harapan.jpg')
             ->assertSee('#08131F')
-            ->assertSee('93.8%');
+            ->assertSee('94')
+            ->assertDontSee('93.8%');
 
         $this->actingAs($smaOperator)->get(route('operator.predictions.history'))
             ->assertStatus(200)
@@ -1276,7 +1278,8 @@ class OperatorModuleTest extends TestCase
                 ->assertStatus(200)
                 ->assertViewIs($prefix.'predictions.show')
                 ->assertSee('logo-paud-putra-harapan.png')
-                ->assertSee('100.0%');
+                ->assertSee('100')
+                ->assertDontSee('100.0%');
 
             $this->actingAs($op)->get(route('operator.predictions.report', $prediction))
                 ->assertStatus(200)

@@ -13,12 +13,12 @@
     $components = $regulation?->components->sortBy('sort_order')->values() ?? collect();
 
     $rawScore = min(100, max(0, (float) $prediction->final_score));
-    $scorePctFormatted = number_format($rawScore, 1);
+    $scorePctFormatted = (string) round($rawScore);
     $docsWithAdminNotes = $prediction->documents->filter(static fn ($d): bool => filled($d->admin_notes))->values();
 
-    $headlineText = $recommendations['headline'] ?? ('Skor Akhir: ' . $scorePctFormatted . '%');
-    $headlineText = preg_replace_callback('/\b(\d+)\.(\d{2,})\b/', static function (array $matches): string {
-        return number_format((float) ($matches[1] . '.' . $matches[2]), 1);
+    $headlineText = $recommendations['headline'] ?? ('Skor Akhir: ' . $scorePctFormatted);
+    $headlineText = preg_replace_callback('/\b(\d+(?:\.\d+)?)\s*%/', static function (array $matches): string {
+        return (string) round((float) $matches[1]);
     }, (string) $headlineText);
 @endphp
 
@@ -103,7 +103,10 @@
         <div class="lg:col-span-5 grid grid-cols-2 gap-3.5">
             <div class="p-5 rounded-2xl bg-white/15 backdrop-blur-xs text-center flex flex-col justify-center">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-white/85">Skor Akhir</span>
-                <span class="text-3xl sm:text-4xl font-extrabold text-white mt-1.5">{{ $scorePctFormatted }}%</span>
+                <span class="text-3xl sm:text-4xl font-extrabold text-white mt-1.5">{{ $scorePctFormatted }}</span>
+                @if ($prediction->final_score !== null)
+                    <span class="text-[11px] font-medium text-white/75 mt-1 font-mono">Eksak SAW: {{ number_format((float) $prediction->final_score, 3) }}</span>
+                @endif
             </div>
             <div class="p-5 rounded-2xl bg-white text-center flex flex-col justify-center shadow-sm">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Predikat</span>

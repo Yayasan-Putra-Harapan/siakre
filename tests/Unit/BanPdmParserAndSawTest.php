@@ -499,26 +499,28 @@ class BanPdmParserAndSawTest extends TestCase
 
         $saw = new SawCalculationService;
 
-        // Score 46.354% (TT) -> headline should have '46.4%' and 1-decimal gap to 71 (24.6 poin)
+        // Score 46.354 (TT) -> headline should have integer '46' (no %) and integer gap to 71 (25 poin)
         $recTT = $saw->generateRecommendations($regulation, [
             'final_score' => 46.354,
             'predicted_grade' => ['label' => 'Tidak Terakreditasi (TT)'],
             'criteria_scores' => [],
         ], collect());
 
-        $this->assertStringContainsString('46.4%', $recTT['headline']);
-        $this->assertStringContainsString('24.6 poin', $recTT['headline']);
-        $this->assertStringNotContainsString('46.354%', $recTT['headline']);
+        $this->assertStringContainsString('46', $recTT['headline']);
+        $this->assertStringContainsString('25 poin', $recTT['headline']);
+        $this->assertStringNotContainsString('%', $recTT['headline']);
+        $this->assertStringNotContainsString('46.354', $recTT['headline']);
 
-        // Score 85.678% (B) -> headline should have '85.7%' and gap to 91 (5.3 poin)
+        // Score 85.678 (B) -> headline should have integer '86' (no %) and integer gap to 91 (5 poin)
         $recB = $saw->generateRecommendations($regulation, [
             'final_score' => 85.678,
             'predicted_grade' => ['label' => 'B (Baik)'],
             'criteria_scores' => [],
         ], collect());
 
-        $this->assertStringContainsString('85.7%', $recB['headline']);
-        $this->assertStringContainsString('5.3 poin', $recB['headline']);
-        $this->assertStringNotContainsString('85.678%', $recB['headline']);
+        $this->assertStringContainsString('86', $recB['headline']);
+        $this->assertStringContainsString('5 poin', $recB['headline']);
+        $this->assertStringNotContainsString('%', $recB['headline']);
+        $this->assertStringNotContainsString('85.678', $recB['headline']);
     }
 }

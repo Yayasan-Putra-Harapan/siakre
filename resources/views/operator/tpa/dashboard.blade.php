@@ -21,7 +21,7 @@
     $revisiDocsCount = max(0, (int) ($docsStats['revisi'] ?? 0));
 
     $latestScore = $latestCalculated ? min(100, max(0, (float) $latestCalculated->final_score)) : null;
-    $latestScoreFormatted = $latestScore !== null ? number_format($latestScore, 1).'%' : '-';
+    $latestScoreFormatted = $latestScore !== null ? (string) round($latestScore) : '-';
 @endphp
 
 @section('content')

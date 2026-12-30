@@ -330,7 +330,7 @@
                                         <td class="text-center align-top">
                                             @if ($pred->final_score)
                                                 <span class="font-bold text-xs font-mono text-[#051847] block">
-                                                    {{ number_format((float) $pred->final_score, 1) }}%
+                                                    {{ round((float) $pred->final_score) }}
                                                 </span>
                                                 <span class="px-1.5 py-0.2 rounded text-[10px] font-bold border inline-block mt-0.5 {{ $pred->gradeBadgeClasses() }}">
                                                     {{ $pred->predicted_grade ?? '-' }}

@@ -241,7 +241,8 @@ class AdminModuleTest extends TestCase
         $showResponse->assertStatus(200);
         $showResponse->assertSee('Iklim Lingkungan Belajar');
         $showResponse->assertSee('SOP Kebersihan dan Keamanan Sekolah');
-        $showResponse->assertSee('88.5%');
+        $showResponse->assertSee('89')
+            ->assertDontSee('88.5%');
     }
 
     public function test_admin_upload_ban_pdm_document_parses_automatically_and_redirects_to_review(): void

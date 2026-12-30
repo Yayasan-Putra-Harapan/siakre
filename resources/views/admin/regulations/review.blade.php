@@ -224,7 +224,7 @@
                          total += (w_j * r_ij) * 100;
                      });
                  });
-                 return Number(total.toFixed(3));
+                 return Math.round(total);
              },
              get simulatedSawGrade() {
                  const score = this.simulatedSawScore;
@@ -637,7 +637,7 @@
                     <div class="flex items-center gap-3 shrink-0">
                         <div class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 text-right shadow-2xs">
                             <span class="block text-[10px] font-semibold text-slate-500 uppercase">Skor Preferensi V<sub>i</sub></span>
-                            <span class="text-base sm:text-lg font-mono font-bold text-slate-900" x-text="simulatedSawScore + '%'"></span>
+                            <span class="text-base sm:text-lg font-mono font-bold text-slate-900" x-text="simulatedSawScore"></span>
                         </div>
                         <div class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-center">
                             <span class="block text-[10px] font-semibold text-slate-400 uppercase">Predikat</span>

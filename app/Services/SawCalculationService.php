@@ -298,7 +298,7 @@ class SawCalculationService
         $regulation->loadMissing('components.criteria');
 
         $finalScore = (float) ($sawResult['final_score'] ?? 0);
-        $formattedScore = number_format($finalScore, 1);
+        $formattedScore = (string) round($finalScore);
         $gradeLabel = (string) ($sawResult['predicted_grade']['label'] ?? '-');
         $rules = $regulation->scoring_rules ?? [];
         $gradeAMin = (float) ($rules['grade_a_min'] ?? 91);
@@ -306,19 +306,19 @@ class SawCalculationService
         $gradeCMin = (float) ($rules['grade_c_min'] ?? 71);
 
         if ($finalScore >= $gradeAMin) {
-            $headline = "Capaian sangat baik dengan predikat {$gradeLabel} ({$formattedScore}%).";
+            $headline = "Capaian sangat baik dengan predikat {$gradeLabel} ({$formattedScore}).";
             $summary = 'Seluruh komponen utama telah memenuhi standar unggul BAN-PDM. Pertahankan kelengkapan bukti fisik dan lakukan pembaruan berkala jika terdapat catatan evaluasi atau saran penyempurnaan.';
         } elseif ($finalScore >= $gradeBMin) {
-            $gap = number_format(max(0.1, $gradeAMin - $finalScore), 1);
-            $headline = "Predikat saat ini {$gradeLabel} ({$formattedScore}%), terpaut {$gap} poin menuju A (Unggul).";
+            $gap = (string) max(1, (int) round($gradeAMin - $finalScore));
+            $headline = "Predikat saat ini {$gradeLabel} ({$formattedScore}), terpaut {$gap} poin menuju A (Unggul).";
             $summary = 'Fokuskan peningkatan pada butir-butir dengan rata-rata rating di bawah 3,5 dan perkuat kelengkapan dokumen bukti pada komponen prioritas agar nilai naik ke peringkat A.';
         } elseif ($finalScore >= $gradeCMin) {
-            $gap = number_format(max(0.1, $gradeBMin - $finalScore), 1);
-            $headline = "Predikat saat ini {$gradeLabel} ({$formattedScore}%), perlu tambahan {$gap} poin untuk mencapai B (Baik).";
+            $gap = (string) max(1, (int) round($gradeBMin - $finalScore));
+            $headline = "Predikat saat ini {$gradeLabel} ({$formattedScore}), perlu tambahan {$gap} poin untuk mencapai B (Baik).";
             $summary = 'Beberapa kriteria penting masih berada pada skala Kurang / Cukup Baik. Lengkapi bukti dokumen fisik sesuai pedoman BAN-PDM dan perbaiki komponen dengan nilai terendah.';
         } else {
-            $gap = number_format(max(0.1, $gradeCMin - $finalScore), 1);
-            $headline = "Skor {$formattedScore}% masih berada di kategori {$gradeLabel} (butuh +{$gap} poin menuju C).";
+            $gap = (string) max(1, (int) round($gradeCMin - $finalScore));
+            $headline = "Skor {$formattedScore} masih berada di kategori {$gradeLabel} (butuh +{$gap} poin menuju C).";
             $summary = 'Diperlukan pembenahan menyeluruh pada syarat dokumen dan implementasi mutu di komponen dengan nilai 1–2 sebelum pengajuan akreditasi resmi.';
         }
 

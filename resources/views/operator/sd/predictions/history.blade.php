@@ -162,7 +162,7 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 @if ($pred->status === 'calculated')
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border {{ $pred->gradeBadgeClasses() }}">
-                                        {{ $pred->predicted_grade }} ({{ number_format((float) $pred->final_score, 1) }}%)
+                                        {{ $pred->predicted_grade }} ({{ round((float) $pred->final_score) }})
                                     </span>
                                 @else
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border"
