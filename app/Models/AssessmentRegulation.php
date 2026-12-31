@@ -158,6 +158,10 @@ class AssessmentRegulation extends Model
     /**
      * Check whether this regulation has at least one component, criterion, and question.
      */
+    /**
+     * Check whether this regulation has at least one component, at least one criterion overall,
+     * and at least one question on every defined criterion (components without criteria are allowed).
+     */
     public function hasCompleteStructure(): bool
     {
         $this->loadMissing('components.criteria.questions');
@@ -166,19 +170,27 @@ class AssessmentRegulation extends Model
             return false;
         }
 
+        $totalCriteria = 0;
+
         foreach ($this->components as $component) {
             if ($component->criteria->isEmpty()) {
-                return false;
+                if (trim((string) ($component->assessment_note ?? '')) === '') {
+                    return false;
+                }
+
+                continue;
             }
 
             foreach ($component->criteria as $criterion) {
+                $totalCriteria++;
+
                 if ($criterion->questions->isEmpty()) {
                     return false;
                 }
             }
         }
 
-        return true;
+        return $totalCriteria > 0;
     }
 
     /**

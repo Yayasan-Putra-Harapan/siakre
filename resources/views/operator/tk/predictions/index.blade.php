@@ -75,9 +75,14 @@
                                   style="background-color: {{ $opTheme['light'] }}; color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
                                 Bagian {{ $idx + 1 }}
                             </span>
-                            <span class="text-[11px] text-slate-400">{{ $comp->criteria->count() }} Kriteria</span>
+                            <span class="text-[11px] text-slate-400">
+                                {{ $comp->criteria->isNotEmpty() ? $comp->criteria->count() . ' Kriteria' : 'Tanpa Kriteria' }}
+                            </span>
                         </div>
                         <p class="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2">{{ $comp->name }}</p>
+                        @if ($comp->criteria->isEmpty())
+                            <p class="text-[11px] text-slate-500 italic">{{ $comp->resolvedEmptyCriteriaNote() }}</p>
+                        @endif
                     </div>
                 @endforeach
             </div>

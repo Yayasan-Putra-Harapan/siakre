@@ -1419,4 +1419,130 @@ class OperatorModuleTest extends TestCase
         $this->assertSame('Berkas Pembelajaran TK 2026', $folder->fresh()->name);
         $this->assertSame('Keterangan terbaru', $folder->fresh()->description);
     }
+
+    public function test_operator_simulation_skips_document_upload_and_questions_for_component_without_criteria(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $operator = $this->createOperator(Jenjang::Sd, 'sd.four-components');
+
+        $regulation = AssessmentRegulation::create([
+            'title' => 'Pedoman BAN-PDM 4 Komponen',
+            'regulation_number' => 'BANPDM-SD-4K/2026',
+            'year' => 2026,
+            'jenjang' => RegulationScope::Dasmen,
+            'status' => RegulationStatus::Active,
+            'is_active' => true,
+            'grade_a_min' => 91,
+            'grade_b_min' => 81,
+            'grade_c_min' => 71,
+            'uploaded_by' => $admin->id,
+        ]);
+
+        $questions = [];
+        for ($i = 1; $i <= 3; $i++) {
+            $comp = \App\Models\RegulationComponent::create([
+                'assessment_regulation_id' => $regulation->id,
+                'code' => 'K-'.$i,
+                'name' => 'Komponen '.$i,
+                'weight' => $i === 3 ? 40 : 30,
+                'sort_order' => $i,
+            ]);
+            $crit = \App\Models\RegulationCriterion::create([
+                'regulation_component_id' => $comp->id,
+                'code' => 'C'.$i,
+                'title' => 'Kriteria '.$i,
+                'weight' => $i === 3 ? 40 : 30,
+                'sort_order' => 1,
+            ]);
+            $questions[$i] = \App\Models\RegulationQuestion::create([
+                'regulation_criterion_id' => $crit->id,
+                'question_text' => 'Pertanyaan komponen '.$i.'?',
+                'sort_order' => 1,
+            ]);
+        }
+
+        // Komponen 4 berdiri sendiri tanpa kriteria dan menampilkan keterangan yang diisi Admin
+        \App\Models\RegulationComponent::create([
+            'assessment_regulation_id' => $regulation->id,
+            'code' => 'K-4',
+            'name' => 'Komponen Hasil Belajar Peserta Didik',
+            'weight' => 0,
+            'assessment_note' => 'Diperhitungkan dari hasil analisis asesmen nasional',
+            'sort_order' => 4,
+        ]);
+
+        // Index still displays Component 4 as a standalone component with its assessment_note
+        $this->actingAs($operator)
+            ->get(route('operator.predictions.index'))
+            ->assertStatus(200)
+            ->assertSee('Komponen Hasil Belajar Peserta Didik')
+            ->assertSee('Tanpa Kriteria')
+            ->assertSee('Diperhitungkan dari hasil analisis asesmen nasional');
+
+        $this->actingAs($operator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi 4 Komponen SD',
+            'academic_year' => '2025/2026',
+        ])->assertRedirect();
+
+        $prediction = AccreditationPrediction::where('title', 'Simulasi 4 Komponen SD')->firstOrFail();
+
+        // Stepper omits K4: Dokumen and K4: Pertanyaan completely
+        $this->actingAs($operator)
+            ->get(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]))
+            ->assertStatus(200)
+            ->assertDontSee('K4: Dokumen')
+            ->assertDontSee('K4: Pertanyaan');
+
+        for ($i = 1; $i <= 3; $i++) {
+            $this->actingAs($operator)->post(route('operator.predictions.documents.save', $prediction), [
+                'component_order' => $i,
+                'after_action' => 'next',
+                'files' => [UploadedFile::fake()->createWithContent("bukti-k{$i}.pdf", '%PDF-1.4 Test')],
+            ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => $i]));
+
+            if ($i === 3) {
+                // On K-3 questions, button goes straight to final result instead of Bagian 4
+                $this->actingAs($operator)
+                    ->get(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 3]))
+                    ->assertStatus(200)
+                    ->assertSee('Simpan &amp; Lihat Hasil Nilai', false)
+                    ->assertDontSee('Lanjut Bagian 4');
+            }
+
+            $expectedNext = $i < 3
+                ? route('operator.predictions.documents', ['prediction' => $prediction, 'component' => $i + 1])
+                : route('operator.predictions.show', $prediction);
+
+            $this->actingAs($operator)->post(route('operator.predictions.questions.save', $prediction), [
+                'component_order' => $i,
+                'answers' => [$questions[$i]->id => 4],
+            ])->assertRedirect($expectedNext);
+        }
+
+        $prediction->refresh();
+        $this->assertSame('calculated', $prediction->status);
+        $this->assertEqualsWithDelta(100.0, (float) $prediction->final_score, 0.01);
+
+        // No missing-document warning generated for K-4
+        $recTitles = array_column($prediction->recommendations['items'] ?? [], 'criterion_title');
+        $this->assertNotContains('Kelengkapan Dokumen Komponen Hasil Belajar Peserta Didik', $recTitles);
+
+        // Direct navigation to K-4 documents redirects cleanly to show
+        $this->actingAs($operator)
+            ->get(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 4]))
+            ->assertRedirect(route('operator.predictions.show', $prediction));
+
+        // Result & Report pages display K-4 cleanly with Admin's assessment_note
+        $this->actingAs($operator)
+            ->get(route('operator.predictions.show', $prediction))
+            ->assertStatus(200)
+            ->assertSee('Bagian 4: Komponen Hasil Belajar Peserta Didik')
+            ->assertSee('Diperhitungkan dari hasil analisis asesmen nasional');
+
+        $this->actingAs($operator)
+            ->get(route('operator.predictions.report', $prediction))
+            ->assertStatus(200)
+            ->assertSee('Bagian 4: Komponen Hasil Belajar Peserta Didik')
+            ->assertSee('Diperhitungkan dari hasil analisis asesmen nasional');
+    }
 }

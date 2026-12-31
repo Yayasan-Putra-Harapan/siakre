@@ -889,4 +889,145 @@ class AdminModuleTest extends TestCase
         $this->assertSame('Pedoman Uji Redirect Revisi', $regulation->fresh()->title);
         $this->assertTrue($regulation->fresh()->is_active);
     }
+
+    public function test_admin_can_save_and_activate_regulation_with_component_without_criteria(): void
+    {
+        $admin = $this->createAdmin();
+
+        $regulation = AssessmentRegulation::create([
+            'title' => 'Pedoman BAN-PDM Dasmen 4 Komponen',
+            'regulation_number' => 'BANPDM-4K/2026',
+            'year' => 2026,
+            'jenjang' => RegulationScope::Dasmen,
+            'status' => RegulationStatus::Draft,
+            'is_active' => false,
+            'grade_a_min' => 91,
+            'grade_b_min' => 81,
+            'grade_c_min' => 71,
+            'uploaded_by' => $admin->id,
+        ]);
+
+        // 1. All components having 0 criteria must still be rejected
+        $this->actingAs($admin)
+            ->put(route('admin.regulations.save-structure', $regulation), [
+                'title' => 'Pedoman Tanpa Kriteria',
+                'regulation_number' => 'BANPDM-4K/2026',
+                'year' => 2026,
+                'jenjang' => RegulationScope::Dasmen->value,
+                'grade_a_min' => 91,
+                'grade_b_min' => 81,
+                'grade_c_min' => 71,
+                'action' => 'save_draft',
+                'components' => [
+                    [
+                        'code' => 'K-1',
+                        'name' => 'Komponen Kosong',
+                        'weight' => 100,
+                        'criteria' => [],
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('components');
+
+        // 2. K-4 having 0 criteria WITHOUT assessment_note must be rejected
+        $baseComponents = [
+            [
+                'code' => 'K-1',
+                'name' => 'Kinerja Pendidik',
+                'weight' => 30,
+                'criteria' => [
+                    [
+                        'code' => 'C1',
+                        'title' => 'Perencanaan Pembelajaran',
+                        'questions' => [['question_text' => 'Pertanyaan C1?']],
+                    ],
+                ],
+            ],
+            [
+                'code' => 'K-2',
+                'name' => 'Kepemimpinan Kepala Sekolah',
+                'weight' => 30,
+                'criteria' => [
+                    [
+                        'code' => 'C2',
+                        'title' => 'Tata Kelola',
+                        'questions' => [['question_text' => 'Pertanyaan C2?']],
+                    ],
+                ],
+            ],
+            [
+                'code' => 'K-3',
+                'name' => 'Iklim Lingkungan Belajar',
+                'weight' => 40,
+                'criteria' => [
+                    [
+                        'code' => 'C3',
+                        'title' => 'Keamanan Sekolah',
+                        'questions' => [['question_text' => 'Pertanyaan C3?']],
+                    ],
+                ],
+            ],
+        ];
+
+        $this->actingAs($admin)
+            ->put(route('admin.regulations.save-structure', $regulation), [
+                'title' => 'Pedoman BAN-PDM Dasmen 4 Komponen',
+                'regulation_number' => 'BANPDM-4K/2026',
+                'year' => 2026,
+                'jenjang' => RegulationScope::Dasmen->value,
+                'grade_a_min' => 91,
+                'grade_b_min' => 81,
+                'grade_c_min' => 71,
+                'action' => 'save_draft',
+                'components' => [
+                    ...$baseComponents,
+                    [
+                        'code' => 'K-4',
+                        'name' => 'Komponen Hasil Belajar Peserta Didik',
+                        'weight' => 0,
+                        'assessment_note' => '',
+                        'criteria' => [],
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('components.3.assessment_note');
+
+        // 3. 4 components where K-4 has 0 criteria + assessment_note succeeds and activates
+        $this->actingAs($admin)
+            ->put(route('admin.regulations.save-structure', $regulation), [
+                'title' => 'Pedoman BAN-PDM Dasmen 4 Komponen',
+                'regulation_number' => 'BANPDM-4K/2026',
+                'year' => 2026,
+                'jenjang' => RegulationScope::Dasmen->value,
+                'grade_a_min' => 91,
+                'grade_b_min' => 81,
+                'grade_c_min' => 71,
+                'action' => 'save_and_activate',
+                'components' => [
+                    ...$baseComponents,
+                    [
+                        'code' => 'K-4',
+                        'name' => 'Komponen Hasil Belajar Peserta Didik',
+                        'weight' => 20,
+                        'assessment_note' => 'Diperhitungkan dari hasil analisis asesmen nasional',
+                        'criteria' => [],
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.regulations.index'));
+
+        $regulation->refresh()->load('components.criteria.questions');
+        $this->assertTrue($regulation->is_active);
+        $this->assertTrue($regulation->hasCompleteStructure());
+        $this->assertCount(4, $regulation->components);
+        $this->assertCount(0, $regulation->components->last()->criteria);
+        $this->assertSame(
+            'Diperhitungkan dari hasil analisis asesmen nasional',
+            $regulation->components->last()->assessment_note
+        );
+
+        $weights = app(\App\Services\SawCalculationService::class)->normalizeWeights($regulation->components);
+        $sumNormalized = array_sum(array_column($weights['criteria'], 'normalized_weight'));
+        $this->assertEqualsWithDelta(1.0, $sumNormalized, 0.0001);
+    }
 }

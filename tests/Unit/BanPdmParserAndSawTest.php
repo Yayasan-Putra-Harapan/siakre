@@ -523,4 +523,85 @@ class BanPdmParserAndSawTest extends TestCase
         $this->assertStringNotContainsString('%', $recB['headline']);
         $this->assertStringNotContainsString('85.678', $recB['headline']);
     }
+
+    public function test_saw_matches_exact_excel_95_974_with_14_criteria_and_empty_fourth_component(): void
+    {
+        $user = User::factory()->create();
+
+        $regulation = AssessmentRegulation::create([
+            'title' => 'IA 2024 DASMEN 4 Komponen (K4 Tanpa Kriteria)',
+            'year' => 2026,
+            'jenjang' => RegulationScope::Dasmen->value,
+            'input_mode' => 'upload',
+            'scoring_rules' => ['grade_a_min' => 91, 'grade_b_min' => 81, 'grade_c_min' => 71],
+            'status' => RegulationStatus::Active,
+            'is_active' => true,
+            'uploaded_by' => $user->id,
+        ]);
+
+        $scenarioRows = [
+            [4, 4, 4],
+            [4, 4],
+            [4, 4, 3],
+            [4, 4],
+            [4, 4, 4, 3],
+            [4, 4, 4],
+            [4, 4, 3],
+            [4, 4, 4, 3],
+            [4, 4],
+            [4, 4, 4],
+            [4, 3, 3],
+            [4, 4, 4, 4],
+            [4, 4],
+            [4, 3, 4, 4, 3],
+        ];
+
+        $compSizes = [4, 5, 5];
+        $rowIdx = 0;
+        $questionRatings = [];
+
+        foreach ($compSizes as $cIdx => $size) {
+            $component = $regulation->components()->create([
+                'code' => 'K-'.($cIdx + 1),
+                'name' => 'Komponen '.($cIdx + 1),
+                'sort_order' => $cIdx + 1,
+            ]);
+
+            for ($k = 1; $k <= $size; $k++) {
+                // Even if Admin forgot to click Bagi Rata after deleting a 15th criterion (weight still 0.0667),
+                // uniform weights across all 14 active criteria resolve to Laplace round(1/14, 4) = 0.0714.
+                $criterion = $component->criteria()->create([
+                    'code' => 'C'.($rowIdx + 1),
+                    'title' => 'Kriteria '.($rowIdx + 1),
+                    'weight' => 0.0667,
+                    'sort_order' => $k,
+                ]);
+
+                foreach ($scenarioRows[$rowIdx] as $qIdx => $rating) {
+                    $question = $criterion->questions()->create([
+                        'question_text' => 'Pertanyaan '.($qIdx + 1).'?',
+                        'sort_order' => $qIdx + 1,
+                    ]);
+                    $questionRatings[$question->id] = $rating;
+                }
+
+                $rowIdx++;
+            }
+        }
+
+        // Komponen 4 tanpa kriteria
+        $regulation->components()->create([
+            'code' => 'K-4',
+            'name' => 'Hasil Belajar Peserta Didik',
+            'assessment_note' => 'Diperhitungkan dari Hasil Analisis Asesmen Nasional',
+            'sort_order' => 4,
+        ]);
+
+        $saw = new SawCalculationService;
+        $result = $saw->calculateScore($regulation, $questionRatings);
+
+        $this->assertSame('equal_weighting', $result['weight_mode']);
+        $this->assertSame(95.974, $result['final_score']);
+        $this->assertSame('A (Unggul)', $result['predicted_grade']['label']);
+    }
 }

@@ -183,12 +183,15 @@
                     </button>
                 @endif
 
+                @php
+                    $resolvedNextOrder = $nextComponentOrder ?? null;
+                @endphp
                 <button type="submit"
                         name="after_action"
                         value="next"
                         class="px-5 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer hover:opacity-95"
-                        style="background-color: {{ $componentOrder < $totalComponents ? $opTheme['primary'] : $opTheme['dark'] }};">
-                    {{ $componentOrder < $totalComponents ? 'Lanjut Bagian ' . ($componentOrder + 1) . ' →' : 'Simpan & Lihat Hasil Nilai →' }}
+                        style="background-color: {{ $resolvedNextOrder !== null ? $opTheme['primary'] : $opTheme['dark'] }};">
+                    {{ $resolvedNextOrder !== null ? 'Lanjut Bagian ' . $resolvedNextOrder . ' →' : 'Simpan & Lihat Hasil Nilai →' }}
                 </button>
             </div>
         </div>

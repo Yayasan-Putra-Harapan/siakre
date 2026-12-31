@@ -112,6 +112,23 @@ class AssessmentRegulationController extends Controller
 
         $validated = $this->validateBaseRegulation($request, $fileRequired);
 
+        if ($inputMode === 'manual' && ! empty($validated['components']) && is_array($validated['components'])) {
+            $totalManualCriteria = collect($validated['components'])
+                ->sum(static fn (array $comp): int => count($comp['criteria'] ?? []));
+            if ($totalManualCriteria < 1) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['components' => 'Pedoman minimal harus memiliki 1 kriteria penilaian pada salah satu komponen.']);
+            }
+
+            $manualNoteErrors = $this->validateEmptyCriteriaComponentNotes($validated['components']);
+            if ($manualNoteErrors !== []) {
+                return back()
+                    ->withInput()
+                    ->withErrors($manualNoteErrors);
+            }
+        }
+
         $fileData = [
             'file_path' => null,
             'file_name' => null,
@@ -245,22 +262,37 @@ class AssessmentRegulationController extends Controller
             'components.*.code' => ['nullable', 'string', 'max:30'],
             'components.*.name' => ['required', 'string', 'max:255'],
             'components.*.weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'components.*.criteria' => ['required', 'array', 'min:1'],
+            'components.*.assessment_note' => ['nullable', 'string', 'max:500'],
+            'components.*.criteria' => ['nullable', 'array'],
             'components.*.criteria.*.code' => ['nullable', 'string', 'max:30'],
-            'components.*.criteria.*.title' => ['required', 'string', 'max:1000'],
+            'components.*.criteria.*.title' => ['required_with:components.*.criteria', 'string', 'max:1000'],
             'components.*.criteria.*.weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'components.*.criteria.*.required_document_note' => ['nullable', 'string', 'max:2000'],
-            'components.*.criteria.*.questions' => ['required', 'array', 'min:1'],
-            'components.*.criteria.*.questions.*.question_text' => ['required', 'string', 'max:1000'],
+            'components.*.criteria.*.questions' => ['required_with:components.*.criteria', 'array', 'min:1'],
+            'components.*.criteria.*.questions.*.question_text' => ['required_with:components.*.criteria.*.questions', 'string', 'max:1000'],
             'components.*.criteria.*.questions.*.is_auto_generated' => ['nullable', 'boolean'],
         ], [
             'components.required' => 'Minimal harus ada 1 komponen penilaian.',
             'components.*.name.required' => 'Nama komponen wajib diisi.',
-            'components.*.criteria.required' => 'Setiap komponen minimal harus memiliki 1 butir/kriteria.',
-            'components.*.criteria.*.title.required' => 'Pernyataan syarat/kriteria wajib diisi.',
-            'components.*.criteria.*.questions.required' => 'Setiap kriteria minimal harus memiliki 1 pertanyaan penilaian (skala 1-4).',
-            'components.*.criteria.*.questions.*.question_text.required' => 'Teks pertanyaan tidak boleh kosong.',
+            'components.*.criteria.*.title.required_with' => 'Pernyataan syarat/kriteria wajib diisi.',
+            'components.*.criteria.*.questions.required_with' => 'Setiap kriteria minimal harus memiliki 1 pertanyaan penilaian (skala 1-4).',
+            'components.*.criteria.*.questions.*.question_text.required_with' => 'Teks pertanyaan tidak boleh kosong.',
         ]);
+
+        $totalCriteria = collect($validated['components'])
+            ->sum(static fn (array $comp): int => count($comp['criteria'] ?? []));
+        if ($totalCriteria < 1) {
+            return back()
+                ->withInput()
+                ->withErrors(['components' => 'Pedoman minimal harus memiliki 1 kriteria penilaian pada salah satu komponen.']);
+        }
+
+        $noteErrors = $this->validateEmptyCriteriaComponentNotes($validated['components']);
+        if ($noteErrors !== []) {
+            return back()
+                ->withInput()
+                ->withErrors($noteErrors);
+        }
 
         DB::transaction(function () use ($regulation, $validated): void {
             $regulation->update([
@@ -430,6 +462,7 @@ class AssessmentRegulationController extends Controller
             'components.*.code' => ['nullable', 'string', 'max:30'],
             'components.*.name' => ['required_with:components', 'string', 'max:255'],
             'components.*.weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'components.*.assessment_note' => ['nullable', 'string', 'max:500'],
             'components.*.criteria' => ['nullable', 'array'],
             'components.*.criteria.*.code' => ['nullable', 'string', 'max:30'],
             'components.*.criteria.*.title' => ['required_with:components.*.criteria', 'string', 'max:1000'],
@@ -448,6 +481,26 @@ class AssessmentRegulationController extends Controller
     }
 
     /**
+     * Ensure every component that has 0 criteria specifies a non-empty assessment_note explanation.
+     *
+     * @param  array<int|string, array<string, mixed>>  $components
+     * @return array<string, string>
+     */
+    private function validateEmptyCriteriaComponentNotes(array $components): array
+    {
+        $errors = [];
+
+        foreach ($components as $idx => $comp) {
+            if (empty($comp['criteria']) && trim((string) ($comp['assessment_note'] ?? '')) === '') {
+                $compNum = ((int) $idx) + 1;
+                $errors["components.{$idx}.assessment_note"] = "Keterangan / sumber penilaian wajib diisi pada Komponen {$compNum} karena komponen ini tidak memiliki kriteria.";
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * Persist nested Components -> Criteria -> Questions structure cleanly.
      *
      * @param  array<int|string, array<string, mixed>>  $componentsData
@@ -460,10 +513,14 @@ class AssessmentRegulationController extends Controller
         $globalCritOrder = 1;
         foreach ($componentsData as $compData) {
             $rawWeight = $compData['weight'] ?? null;
+            $hasCriteria = ! empty($compData['criteria']);
+            $rawNote = trim((string) ($compData['assessment_note'] ?? ''));
+
             $component = $regulation->components()->create([
                 'code' => $compData['code'] ?? ('K-'.$compOrder),
                 'name' => $compData['name'],
                 'weight' => ($rawWeight !== '' && $rawWeight !== null) ? (float) $rawWeight : null,
+                'assessment_note' => (! $hasCriteria && $rawNote !== '') ? $rawNote : null,
                 'sort_order' => $compOrder++,
             ]);
 

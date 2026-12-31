@@ -9,6 +9,7 @@
             'code' => 'K-1',
             'name' => 'Kinerja Pendidik dalam Mengelola Proses Pembelajaran',
             'weight' => '',
+            'assessment_note' => '',
             'criteria' => [
                 [
                     'code' => 'C1',
@@ -48,28 +49,38 @@
              },
              addComponent() {
                  const idx = this.components.length + 1;
-                 const nextCritNum = this.totalManualCriteria + 1;
                  this.components.push({
                      code: 'K-' + idx,
                      name: '',
                      weight: '',
-                     criteria: [
-                         {
-                             code: 'C' + nextCritNum,
-                             title: '',
-                             weight: '',
-                             required_document_note: '',
-                             questions: [{ question_text: '' }]
-                         }
-                     ]
+                     assessment_note: '',
+                     criteria: []
                  });
+             },
+             get isAllManualCriteriaSameWeight() {
+                 if (this.totalManualCriteria === 0) return false;
+                 let firstVal = null;
+                 for (const c of this.components) {
+                     for (const k of (c.criteria || [])) {
+                         const val = parseFloat(k.weight);
+                         if (k.weight === '' || k.weight === null || isNaN(val) || val <= 0) return false;
+                         if (firstVal === null) firstVal = val;
+                         else if (Math.abs(val - firstVal) > 0.0005) return false;
+                     }
+                 }
+                 return firstVal !== null && firstVal > 0;
              },
              removeComponent(cIdx) {
                  if (this.components.length > 1) {
+                     const wasEqual = this.isAllManualCriteriaSameWeight;
                      this.components.splice(cIdx, 1);
+                     if (wasEqual && this.totalManualCriteria > 0) {
+                         this.applyEqualWeights();
+                     }
                  }
              },
              addCriterion(cIdx) {
+                 const wasEqual = this.isAllManualCriteriaSameWeight;
                  const nextCritNum = this.totalManualCriteria + 1;
                  this.components[cIdx].criteria.push({
                      code: 'C' + nextCritNum,
@@ -78,10 +89,17 @@
                      required_document_note: '',
                      questions: [{ question_text: '' }]
                  });
+                 if (wasEqual && this.totalManualCriteria > 0) {
+                     this.applyEqualWeights();
+                 }
              },
              removeCriterion(cIdx, kIdx) {
-                 if (this.components[cIdx].criteria.length > 1) {
+                 if (this.components[cIdx].criteria.length > 0) {
+                     const wasEqual = this.isAllManualCriteriaSameWeight;
                      this.components[cIdx].criteria.splice(kIdx, 1);
+                     if (wasEqual && this.totalManualCriteria > 0) {
+                         this.applyEqualWeights();
+                     }
                  }
              },
              addQuestion(cIdx, kIdx) {
@@ -892,12 +910,39 @@
 
                             <!-- Criteria inside Component -->
                             <div class="space-y-3 pl-2 sm:pl-4 border-l-2 border-slate-300">
+                                <template x-if="(comp.criteria || []).length === 0">
+                                    <div class="p-3.5 rounded-lg bg-amber-50/70 border border-amber-200 space-y-2.5">
+                                        <div class="space-y-0.5">
+                                            <label class="block text-xs font-bold text-amber-950">
+                                                Keterangan / Sumber Penilaian Komponen <span class="text-rose-500">*</span>
+                                            </label>
+                                            <p class="text-[11px] text-amber-800/90">
+                                                Wajib diisi karena komponen ini tidak memiliki kriteria penilaian (teks ini akan ditampilkan pada halaman Simulasi &amp; Laporan Operator).
+                                            </p>
+                                        </div>
+                                        <input type="text"
+                                               :name="`components[${cIdx}][assessment_note]`"
+                                               x-model="comp.assessment_note"
+                                               :disabled="inputMode !== 'manual'"
+                                               :required="inputMode === 'manual'"
+                                               maxlength="500"
+                                               placeholder="Contoh: Diperhitungkan dari Hasil Analisis Asesmen Nasional"
+                                               class="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                                        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800 shrink-0">Isi Cepat:</span>
+                                            <button type="button"
+                                                    @click="comp.assessment_note = 'Diperhitungkan dari Hasil Analisis Asesmen Nasional'"
+                                                    class="px-3 py-1 rounded-full bg-white hover:bg-amber-100 border border-amber-300 text-[11px] font-semibold text-amber-900 transition cursor-pointer">
+                                                Diperhitungkan dari Hasil Analisis Asesmen Nasional
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
                                 <template x-for="(crit, kIdx) in comp.criteria" :key="kIdx">
                                     <div class="p-3 rounded-lg bg-white border border-slate-200 space-y-2.5">
                                         <div class="flex items-center justify-between gap-2">
                                             <span class="text-xs font-bold text-slate-900" x-text="'Kriteria ' + (crit.code || ((cIdx + 1) + '.' + (kIdx + 1)))"></span>
                                             <button type="button"
-                                                    x-show="comp.criteria.length > 1"
                                                     @click="removeCriterion(cIdx, kIdx)"
                                                     class="text-xs font-medium text-rose-600 hover:underline cursor-pointer">
                                                 Hapus Kriteria

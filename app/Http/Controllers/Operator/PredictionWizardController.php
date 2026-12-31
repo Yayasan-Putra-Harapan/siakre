@@ -93,6 +93,10 @@ class PredictionWizardController extends Controller
         $defaultTitle = 'Simulasi Prediksi '.($unit?->displayCode() ?: $jenjang->label()).' #'.$seq;
         $defaultYear = $this->syncService->resolveActiveAcademicYear($request->session()->get('mdm_token'));
 
+        $activeRegulation->loadMissing('components.criteria.questions');
+        $sortedComponents = $activeRegulation->components->sortBy('sort_order')->values();
+        $firstOrder = $this->firstEvaluatedComponentOrder($sortedComponents);
+
         $prediction = AccreditationPrediction::create([
             'user_id' => $operator->id,
             'school_unit_id' => $unitId,
@@ -104,14 +108,14 @@ class PredictionWizardController extends Controller
             'academic_year' => trim((string) ($validated['academic_year'] ?? '')) ?: $defaultYear,
             'title' => trim((string) ($validated['title'] ?? '')) ?: $defaultTitle,
             'current_step' => 'documents',
-            'current_component_order' => 1,
+            'current_component_order' => $firstOrder,
             'status' => 'draft',
             'admin_sync_status' => 'pending',
         ]);
 
         return redirect()
-            ->route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1])
-            ->with('success', 'Sesi prediksi dimulai! Silakan lengkapi dokumen syarat mulai dari Komponen 1 secara berurutan.');
+            ->route('operator.predictions.documents', ['prediction' => $prediction, 'component' => $firstOrder])
+            ->with('success', 'Sesi prediksi dimulai! Silakan lengkapi dokumen syarat mulai dari Komponen '.$firstOrder.' secara berurutan.');
     }
 
     /**
@@ -154,6 +158,22 @@ class PredictionWizardController extends Controller
         /** @var RegulationComponent $activeComponent */
         $activeComponent = $components->get($requestedOrder - 1) ?? $components->first();
 
+        if ($activeComponent->criteria->isEmpty()) {
+            if ($prediction->status === 'calculated' || $firstIncomplete === null) {
+                if ($prediction->status === 'draft' && $firstIncomplete === null) {
+                    $this->finalizeAndCalculate($prediction, $regulation, false);
+                }
+
+                return redirect()->route('operator.predictions.show', $prediction);
+            }
+
+            $targetRoute = $firstIncomplete['step'] === 'documents'
+                ? 'operator.predictions.documents'
+                : 'operator.predictions.questions';
+
+            return redirect()->route($targetRoute, ['prediction' => $prediction, 'component' => $firstIncomplete['order']]);
+        }
+
         $allDocs = $prediction->documents()->latest()->get();
         $componentDocuments = $allDocs->where('regulation_component_id', $activeComponent->id)->values();
         $documentsByComponent = $allDocs->groupBy('regulation_component_id');
@@ -167,6 +187,7 @@ class PredictionWizardController extends Controller
             'components' => $components,
             'activeComponent' => $activeComponent,
             'componentOrder' => $requestedOrder,
+            'nextComponentOrder' => $this->nextEvaluatedComponentOrder($components, $requestedOrder),
             'totalComponents' => $totalComponents,
             'componentDocuments' => $componentDocuments,
             'documentsByComponent' => $documentsByComponent,
@@ -225,6 +246,24 @@ class PredictionWizardController extends Controller
         /** @var RegulationComponent $activeComponent */
         $activeComponent = $components->get($componentOrder - 1);
         $wasCalculated = $prediction->status === 'calculated';
+
+        if ($activeComponent->criteria->isEmpty()) {
+            $incomplete = $this->resolveFirstIncompleteStep($prediction, $regulation);
+            if ($wasCalculated || $incomplete === null) {
+                if (! $wasCalculated && $incomplete === null) {
+                    $this->finalizeAndCalculate($prediction, $regulation, false);
+                }
+
+                return redirect()->route('operator.predictions.show', $prediction);
+            }
+
+            $targetRoute = $incomplete['step'] === 'documents'
+                ? 'operator.predictions.documents'
+                : 'operator.predictions.questions';
+
+            return redirect()->route($targetRoute, ['prediction' => $prediction, 'component' => $incomplete['order']]);
+        }
+
         $uploadedFiles = $request->file('files', []) ?: [];
         $archiveIds = array_values(array_unique(array_filter(array_map('intval', $request->input('archive_ids', [])))));
         $customTitle = trim((string) $request->input('document_title', ''));
@@ -355,6 +394,49 @@ class PredictionWizardController extends Controller
             }
         }
 
+        $hasQuestions = $activeComponent->criteria->flatMap->questions->isNotEmpty();
+
+        if (! $hasQuestions) {
+            $nextOrder = $this->nextEvaluatedComponentOrder($components, $componentOrder);
+
+            if ($nextOrder !== null) {
+                if ($prediction->status === 'draft') {
+                    $currentRank = $this->stepRank($prediction->current_component_order ?: 1, $prediction->current_step ?: 'documents');
+                    if ($this->stepRank($nextOrder, 'documents') > $currentRank) {
+                        $prediction->update([
+                            'current_step' => 'documents',
+                            'current_component_order' => $nextOrder,
+                        ]);
+                    }
+                }
+
+                return redirect()
+                    ->route('operator.predictions.documents', ['prediction' => $prediction, 'component' => $nextOrder])
+                    ->with('success', 'Dokumen Komponen '.$componentOrder.' tersimpan! Lanjut ke unggah dokumen Komponen '.$nextOrder.'.');
+            }
+
+            $incomplete = $this->resolveFirstIncompleteStep($prediction, $regulation);
+            if ($incomplete === null) {
+                $this->finalizeAndCalculate($prediction, $regulation, $wasCalculated);
+
+                $message = $wasCalculated
+                    ? 'Dokumen Komponen '.$componentOrder.' tersimpan dan skor akhir SAW diperbarui.'
+                    : 'Simulasi akreditasi selesai! Skor SAW final berhasil dihitung dan siap ditinjau Admin.';
+
+                return redirect()
+                    ->route('operator.predictions.show', $prediction)
+                    ->with('success', $message);
+            }
+
+            $targetRoute = $incomplete['step'] === 'documents'
+                ? 'operator.predictions.documents'
+                : 'operator.predictions.questions';
+
+            return redirect()
+                ->route($targetRoute, ['prediction' => $prediction, 'component' => $incomplete['order']])
+                ->with('success', 'Dokumen Komponen '.$componentOrder.' tersimpan! Silakan lengkapi tahapan yang tersisa.');
+        }
+
         // Advance sequentially to Questions (1-4) for THIS same component
         if ($prediction->status === 'draft') {
             $currentRank = $this->stepRank($prediction->current_component_order ?: 1, $prediction->current_step ?: 'documents');
@@ -431,6 +513,20 @@ class PredictionWizardController extends Controller
 
         /** @var RegulationComponent $activeComponent */
         $activeComponent = $components->get($requestedOrder - 1) ?? $components->first();
+
+        if ($activeComponent->criteria->flatMap->questions->isEmpty()) {
+            $incomplete = $this->resolveFirstIncompleteStep($prediction, $regulation);
+            if ($incomplete === null) {
+                return redirect()->route('operator.predictions.show', $prediction);
+            }
+
+            $targetRoute = $incomplete['step'] === 'documents'
+                ? 'operator.predictions.documents'
+                : 'operator.predictions.questions';
+
+            return redirect()->route($targetRoute, ['prediction' => $prediction, 'component' => $incomplete['order']]);
+        }
+
         $allDocs = $prediction->documents()->latest()->get();
         $componentDocuments = $allDocs->where('regulation_component_id', $activeComponent->id)->values();
 
@@ -450,6 +546,7 @@ class PredictionWizardController extends Controller
             'components' => $components,
             'activeComponent' => $activeComponent,
             'componentOrder' => $requestedOrder,
+            'nextComponentOrder' => $this->nextEvaluatedComponentOrder($components, $requestedOrder),
             'totalComponents' => $totalComponents,
             'componentDocuments' => $componentDocuments,
             'documentsByComponent' => $documentsByComponent,
@@ -531,11 +628,11 @@ class PredictionWizardController extends Controller
             }
         });
 
-        $shouldCalculateNow = ($componentOrder >= $totalComponents)
+        $nextOrder = $this->nextEvaluatedComponentOrder($components, $componentOrder);
+        $shouldCalculateNow = ($nextOrder === null)
             || ($wasCalculated && $request->input('after_action') === 'calculate');
 
-        if (! $shouldCalculateNow) {
-            $nextOrder = $componentOrder + 1;
+        if (! $shouldCalculateNow && $nextOrder !== null) {
             if ($prediction->status === 'draft') {
                 $currentRank = $this->stepRank($prediction->current_component_order ?: 1, $prediction->current_step ?: 'documents');
                 if ($this->stepRank($nextOrder, 'documents') > $currentRank) {
@@ -855,6 +952,10 @@ class PredictionWizardController extends Controller
         $answeredIds = $prediction->answers()->pluck('regulation_question_id')->all();
 
         foreach ($regulation->components->sortBy('sort_order')->values() as $idx => $component) {
+            if ($component->criteria->isEmpty()) {
+                continue;
+            }
+
             $order = $idx + 1;
 
             if (($docCountsByComponent[$component->id] ?? 0) < 1) {
@@ -867,6 +968,39 @@ class PredictionWizardController extends Controller
                         return ['order' => $order, 'step' => 'questions'];
                     }
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Find the 1-based order of the first component that has assessment criteria.
+     *
+     * @param  \Illuminate\Support\Collection<int, RegulationComponent>  $components
+     */
+    private function firstEvaluatedComponentOrder(\Illuminate\Support\Collection $components): int
+    {
+        foreach ($components as $idx => $component) {
+            if ($component->criteria->isNotEmpty()) {
+                return $idx + 1;
+            }
+        }
+
+        return 1;
+    }
+
+    /**
+     * Find the 1-based order of the next component after $afterOrder that has assessment criteria.
+     *
+     * @param  \Illuminate\Support\Collection<int, RegulationComponent>  $components
+     */
+    private function nextEvaluatedComponentOrder(\Illuminate\Support\Collection $components, int $afterOrder): ?int
+    {
+        foreach ($components as $idx => $component) {
+            $order = $idx + 1;
+            if ($order > $afterOrder && $component->criteria->isNotEmpty()) {
+                return $order;
             }
         }
 

@@ -9,6 +9,7 @@
             'code' => $comp->code ?? '',
             'name' => $comp->name,
             'weight' => $comp->weight !== null ? (string) ((float) $comp->weight) : '',
+            'assessment_note' => $comp->assessment_note ?? '',
             'criteria' => $comp->criteria->map(function ($crit) {
                 return [
                     'code' => $crit->code ?? '',
@@ -32,6 +33,7 @@
                 'code' => 'K-1',
                 'name' => '',
                 'weight' => '',
+                'assessment_note' => '',
                 'criteria' => [
                     [
                         'code' => 'C1',
@@ -95,8 +97,9 @@
                      });
                      return {
                          ...c,
-                         expanded: false,
+                         expanded: criteria.length === 0 && !String(c.assessment_note || '').trim(),
                          weight: c.weight ?? '',
+                         assessment_note: c.assessment_note ?? '',
                          evidence_items: evidenceItems,
                          deleted_evidence: [],
                          deleted_criteria: [],
@@ -155,16 +158,7 @@
              },
              get effectiveWeightModeLabel() {
                  if (this.totalRawCriterionWeight > 0) {
-                     const eq = Number((1 / Math.max(1, this.totalCriteria)).toFixed(4));
-                     let allEq = this.emptyCritWeightCount === 0;
-                     this.components.forEach(c => {
-                         (c.criteria || []).forEach(k => {
-                             if (Math.abs((parseFloat(k.weight) || 0) - eq) > 0.0005) {
-                                 allEq = false;
-                             }
-                         });
-                     });
-                     return allEq ? 'Equal Weighting (Asumsi Laplace)' : 'Bobot Kustom per Kriteria';
+                     return this.isAllCriteriaSameWeight ? 'Equal Weighting (Asumsi Laplace)' : 'Bobot Kustom per Kriteria';
                  }
                  if (this.totalRawComponentWeight > 0) {
                      return 'Distribusi Bobot Komponen';
@@ -173,6 +167,9 @@
              },
              normalizedCriterionWeight(crit, comp) {
                  if (this.totalRawCriterionWeight > 0) {
+                     if (this.isAllCriteriaSameWeight) {
+                         return Number((1 / Math.max(1, this.totalCriteria)).toFixed(4));
+                     }
                      const allWeighted = this.emptyCritWeightCount === 0;
                      const isUnitSum = allWeighted && Math.abs(this.totalRawCriterionWeight - 1.0) <= 0.005;
                      const val = parseFloat(crit.weight);
@@ -233,12 +230,36 @@
                  if (score >= this.gradeCMin) return 'C (Cukup Baik)';
                  return 'Tidak Terakreditasi (TT)';
              },
+             get isAllCriteriaSameWeight() {
+                 if (this.totalCriteria === 0 || this.emptyCritWeightCount > 0) {
+                     return false;
+                 }
+                 let firstVal = null;
+                 for (const c of this.components) {
+                     for (const k of (c.criteria || [])) {
+                         const val = parseFloat(k.weight);
+                         if (firstVal === null) {
+                             firstVal = val;
+                         } else if (Math.abs(val - firstVal) > 0.0005) {
+                             return false;
+                         }
+                     }
+                 }
+                 return firstVal !== null && firstVal > 0;
+             },
              get isCustomUnnormalized() {
-                 return this.totalRawCriterionWeight > 0 && Math.abs(this.totalRawCriterionWeight - 1.0) > 0.005;
+                 return !this.isAllCriteriaSameWeight && this.totalRawCriterionWeight > 0 && Math.abs(this.totalRawCriterionWeight - 1.0) > 0.005;
              },
              normalizeWeightsToOne() {
                  const total = this.totalRawCriterionWeight;
                  if (total <= 0) return;
+
+                 // If all active criteria share the same weight, keep pure Laplace Equal Weighting (round(1/N, 4))
+                 // instead of dumping rounding remainder (+0.0004) onto the last criterion.
+                 if (this.isAllCriteriaSameWeight) {
+                     this.applyEqualCriterionWeights();
+                     return;
+                 }
 
                  const targets = [];
                  this.components.forEach(c => {
@@ -282,43 +303,49 @@
              },
              addComponent() {
                  const idx = this.components.length + 1;
-                 const nextCritNum = this.totalCriteria + 1;
                  this.components.push({
                      code: 'K-' + idx,
                      name: '',
                      expanded: true,
                      weight: '',
+                     assessment_note: '',
                      evidence_items: [],
                      deleted_evidence: [],
                      deleted_criteria: [],
-                     criteria: [
-                         {
-                             code: 'C' + nextCritNum,
-                             title: '',
-                             expanded: true,
-                             deleted_questions: [],
-                             weight: '',
-                             required_document_note: '',
-                             questions: [{ question_text: '', is_auto_generated: false, sim_rating: 4 }]
-                         }
-                     ]
+                     criteria: []
                  });
                  this.resizeAllTextareas();
              },
+             ensureInvalidEmptyCriteriaExpanded() {
+                 this.components.forEach(comp => {
+                     if ((comp.criteria || []).length === 0 && !String(comp.assessment_note || '').trim()) {
+                         comp.expanded = true;
+                     }
+                 });
+             },
              removeComponent(cIdx) {
                  if (this.components.length > 1) {
+                     const wasEqual = this.isAllCriteriaSameWeight;
                      const [removed] = this.components.splice(cIdx, 1);
                      this.deletedComponents.push({ item: removed, index: cIdx });
+                     if (wasEqual && this.totalCriteria > 0) {
+                         this.applyEqualCriterionWeights();
+                     }
                  }
              },
              undoComponent() {
                  if (this.deletedComponents.length === 0) return;
+                 const wasEqual = this.isAllCriteriaSameWeight;
                  const { item, index } = this.deletedComponents.pop();
                  item.expanded = true;
                  this.components.splice(Math.min(index, this.components.length), 0, item);
+                 if (wasEqual && this.totalCriteria > 0) {
+                     this.applyEqualCriterionWeights();
+                 }
                  this.resizeAllTextareas();
              },
              addCriterion(cIdx) {
+                 const wasEqual = this.isAllCriteriaSameWeight || this.totalCriteria === 0;
                  const nextCritNum = this.totalCriteria + 1;
                  this.components[cIdx].expanded = true;
                  this.components[cIdx].criteria.push({
@@ -330,25 +357,36 @@
                      required_document_note: '',
                      questions: [{ question_text: '', is_auto_generated: false, sim_rating: 4 }]
                  });
+                 if (wasEqual && this.totalRawCriterionWeight > 0) {
+                     this.applyEqualCriterionWeights();
+                 }
                  this.resizeAllTextareas();
              },
              removeCriterion(cIdx, kIdx) {
-                 if (this.components[cIdx].criteria.length > 1) {
+                 if (this.components[cIdx].criteria.length > 0) {
+                     const wasEqual = this.isAllCriteriaSameWeight;
                      if (!Array.isArray(this.components[cIdx].deleted_criteria)) {
                          this.components[cIdx].deleted_criteria = [];
                      }
                      const [removed] = this.components[cIdx].criteria.splice(kIdx, 1);
                      this.components[cIdx].deleted_criteria.push({ item: removed, index: kIdx });
                      this.syncComponentEvidence(this.components[cIdx]);
+                     if (wasEqual && this.totalCriteria > 0) {
+                         this.applyEqualCriterionWeights();
+                     }
                  }
              },
              undoCriterion(cIdx) {
                  const stack = this.components[cIdx].deleted_criteria || [];
                  if (stack.length === 0) return;
+                 const wasEqual = this.isAllCriteriaSameWeight;
                  const { item, index } = stack.pop();
                  item.expanded = true;
                  this.components[cIdx].criteria.splice(Math.min(index, this.components[cIdx].criteria.length), 0, item);
                  this.syncComponentEvidence(this.components[cIdx]);
+                 if (wasEqual && this.totalCriteria > 0) {
+                     this.applyEqualCriterionWeights();
+                 }
                  this.resizeAllTextareas();
              },
              addQuestion(cIdx, kIdx) {
@@ -694,7 +732,7 @@
         </div>
 
         <!-- Review & Edit Structure Form -->
-        <form method="POST" action="{{ route('admin.regulations.save-structure', $regulation) }}" class="space-y-6">
+        <form method="POST" action="{{ route('admin.regulations.save-structure', $regulation) }}" @submit="ensureInvalidEmptyCriteriaExpanded()" class="space-y-6">
             @csrf
             @method('PUT')
 
@@ -833,8 +871,18 @@
                                         <span class="font-mono font-semibold text-[#1B4CB8]" x-text="comp.code || ('K-' + (cIdx + 1))"></span>
                                         <span>&bull;</span>
                                         <span x-text="(comp.criteria || []).length + ' Kriteria'"></span>
-                                        <span>&bull;</span>
-                                        <span class="font-semibold text-emerald-700" x-text="'Bobot: ' + componentNormalizedPct(comp) + '%'"></span>
+                                        <template x-if="(comp.criteria || []).length > 0">
+                                            <span class="inline-flex items-center gap-1.5">
+                                                <span>&bull;</span>
+                                                <span class="font-semibold text-emerald-700" x-text="'Bobot: ' + componentNormalizedPct(comp) + '%'"></span>
+                                            </span>
+                                        </template>
+                                        <template x-if="(comp.criteria || []).length === 0">
+                                            <span class="inline-flex items-center gap-1.5">
+                                                <span>&bull;</span>
+                                                <span class="italic font-medium text-amber-700" x-text="(comp.assessment_note || '').trim() || 'Wajib isi keterangan komponen'"></span>
+                                            </span>
+                                        </template>
                                     </div>
                                 </div>
                             </div>
@@ -889,7 +937,7 @@
                             </div>
 
                             <!-- Component-level Required Physical Evidence Checklist (Editable & Deletable) -->
-                            <div class="p-3.5 rounded-lg bg-[#FFFDF5] border border-amber-200/80 space-y-2.5">
+                            <div x-show="(comp.criteria || []).length > 0" class="p-3.5 rounded-lg bg-[#FFFDF5] border border-amber-200/80 space-y-2.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex items-center gap-1.5">
                                         <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -944,6 +992,33 @@
 
                             <!-- Level 2: Criteria inside Component -->
                             <div class="space-y-2.5 pl-2 sm:pl-4 border-l-2 border-[#C9DCFE]">
+                                <template x-if="(comp.criteria || []).length === 0">
+                                    <div class="p-4 rounded-xl bg-[#FFFDF5] border border-amber-200 space-y-3">
+                                        <div class="space-y-0.5">
+                                            <label class="block text-xs font-bold text-amber-950">
+                                                Keterangan / Sumber Penilaian Komponen <span class="text-rose-500">*</span>
+                                            </label>
+                                            <p class="text-[11px] text-amber-800/90">
+                                                Wajib diisi karena komponen ini tidak memiliki kriteria penilaian SAW. Keterangan ini akan ditampilkan kepada Operator pada menu Simulasi Nilai dan Laporan.
+                                            </p>
+                                        </div>
+                                        <input type="text"
+                                               :name="`components[${cIdx}][assessment_note]`"
+                                               x-model="comp.assessment_note"
+                                               required
+                                               maxlength="500"
+                                               placeholder="Contoh: Diperhitungkan dari Hasil Analisis Asesmen Nasional"
+                                               class="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800 shrink-0">Isi Cepat:</span>
+                                            <button type="button"
+                                                    @click="comp.assessment_note = 'Diperhitungkan dari Hasil Analisis Asesmen Nasional'"
+                                                    class="px-3 py-1 rounded-full bg-white hover:bg-amber-100 border border-amber-300 text-[11px] font-semibold text-amber-900 transition cursor-pointer">
+                                                Diperhitungkan dari Hasil Analisis Asesmen Nasional
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
                                 <template x-for="(crit, kIdx) in comp.criteria" :key="kIdx">
                                     <div class="rounded-xl bg-[#F5F8FE]/60 border border-[#DCE5F6] overflow-hidden">
                                         <!-- Level 2: Collapsible Criterion Header -->
@@ -966,7 +1041,6 @@
 
                                             <div class="flex items-center gap-3 shrink-0">
                                                 <button type="button"
-                                                        x-show="comp.criteria.length > 1"
                                                         @click.stop="removeCriterion(cIdx, kIdx)"
                                                         class="text-xs font-medium text-rose-600 hover:underline cursor-pointer">
                                                     Hapus

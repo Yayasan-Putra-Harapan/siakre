@@ -21,6 +21,7 @@ class RegulationComponent extends Model
         'code',
         'name',
         'weight',
+        'assessment_note',
         'sort_order',
     ];
 
@@ -51,6 +52,19 @@ class RegulationComponent extends Model
     public function criteria(): HasMany
     {
         return $this->hasMany(RegulationCriterion::class, 'regulation_component_id')->orderBy('sort_order');
+    }
+
+    /**
+     * Return the configured explanation/note when a component has no criteria,
+     * falling back to the standard BAN-PDM National Assessment note if unset.
+     */
+    public function resolvedEmptyCriteriaNote(): string
+    {
+        $note = trim((string) ($this->assessment_note ?? ''));
+
+        return $note !== ''
+            ? $note
+            : 'Diperhitungkan dari Hasil Analisis Asesmen Nasional';
     }
 
     /**

@@ -208,7 +208,11 @@
                         </h3>
 
                         @if ($compAnswers->isEmpty())
-                            <p class="text-xs text-slate-400 italic">Belum ada jawaban evaluasi diri pada bagian ini.</p>
+                            <p class="text-xs text-slate-500 italic">
+                                {{ ($comp instanceof \App\Models\RegulationComponent && $comp->criteria->isEmpty())
+                                    ? $comp->resolvedEmptyCriteriaNote()
+                                    : 'Belum ada jawaban evaluasi diri pada bagian ini.' }}
+                            </p>
                         @else
                             <table class="w-full text-left text-[11px] border-collapse border border-slate-200">
                                 <thead>
@@ -251,7 +255,11 @@
                         </h3>
 
                         @if ($compDocs->isEmpty())
-                            <p class="text-xs text-slate-400 italic">Tidak ada berkas dokumen pada bagian ini.</p>
+                            <p class="text-xs text-slate-500 italic">
+                                {{ ($comp instanceof \App\Models\RegulationComponent && $comp->criteria->isEmpty())
+                                    ? $comp->resolvedEmptyCriteriaNote()
+                                    : 'Tidak ada berkas dokumen pada bagian ini.' }}
+                            </p>
                         @else
                             <table class="w-full text-left text-[11px] border-collapse border border-slate-200 bg-white">
                                 <thead>

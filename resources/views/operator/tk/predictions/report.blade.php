@@ -200,49 +200,56 @@
                         <h3 class="text-xs font-extrabold text-slate-900">
                             Bagian {{ $cIdx + 1 }}: {{ $comp->name }}
                         </h3>
-                        <span class="text-[11px] text-slate-600 font-semibold">{{ $compDocs->count() }} Dokumen</span>
+                        <span class="text-[11px] text-slate-600 font-semibold">
+                            {{ $comp->criteria->isEmpty() && $compDocs->isEmpty() ? 'Tanpa Kriteria' : $compDocs->count() . ' Dokumen' }}
+                        </span>
                     </div>
 
-                    <!-- Tabel Rincian Nilai Kriteria -->
-                    <table class="w-full text-left text-[11px] border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
-                                <th class="py-2 px-3 w-16">Kode</th>
-                                <th class="py-2 px-3">Kriteria</th>
-                                <th class="py-2 px-3 text-center w-16">Nilai</th>
-                                <th class="py-2 px-3 text-center w-16">Bobot</th>
-                                <th class="py-2 px-3 text-right w-24">Kontribusi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-200">
-                            @foreach ($comp->criteria as $crit)
-                                @php
-                                    $cScore = $breakdown['criteria_scores'][$crit->id] ?? null;
-                                @endphp
-                                <tr>
-                                    <td class="py-2 px-3 font-mono font-bold text-slate-800 align-top">
-                                        {{ $crit->code ?: $crit->sort_order }}
-                                    </td>
-                                    <td class="py-2 px-3 text-slate-800 align-top">{{ $crit->title }}</td>
-                                    <td class="py-2 px-3 text-center font-bold align-top">
-                                        {{ isset($cScore['avg_rating']) ? number_format((float) $cScore['avg_rating'], 1) : '-' }}
-                                    </td>
-                                    <td class="py-2 px-3 text-center font-mono align-top">
-                                        {{ isset($cScore['weight']) ? number_format((float) $cScore['weight'], 2) : '-' }}
-                                    </td>
-                                    <td class="py-2 px-3 text-right font-mono font-bold text-emerald-700 align-top">
-                                        {{ isset($cScore['weighted_contribution']) ? number_format((float) $cScore['weighted_contribution'], 1).'%' : '-' }}
-                                    </td>
+                    @if ($comp->criteria->isEmpty())
+                        <div class="p-3.5 bg-slate-50/70 text-[11px] text-slate-600 italic">
+                            {{ $comp->resolvedEmptyCriteriaNote() }}
+                        </div>
+                    @else
+                        <!-- Tabel Rincian Nilai Kriteria -->
+                        <table class="w-full text-left text-[11px] border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
+                                    <th class="py-2 px-3 w-16">Kode</th>
+                                    <th class="py-2 px-3">Kriteria</th>
+                                    <th class="py-2 px-3 text-center w-16">Nilai</th>
+                                    <th class="py-2 px-3 text-center w-16">Bobot</th>
+                                    <th class="py-2 px-3 text-right w-24">Kontribusi</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                @foreach ($comp->criteria as $crit)
+                                    @php
+                                        $cScore = $breakdown['criteria_scores'][$crit->id] ?? null;
+                                    @endphp
+                                    <tr>
+                                        <td class="py-2 px-3 font-mono font-bold text-slate-800 align-top">
+                                            {{ $crit->code ?: $crit->sort_order }}
+                                        </td>
+                                        <td class="py-2 px-3 text-slate-800 align-top">{{ $crit->title }}</td>
+                                        <td class="py-2 px-3 text-center font-bold align-top">
+                                            {{ isset($cScore['avg_rating']) ? number_format((float) $cScore['avg_rating'], 1) : '-' }}
+                                        </td>
+                                        <td class="py-2 px-3 text-center font-mono align-top">
+                                            {{ isset($cScore['weight']) ? number_format((float) $cScore['weight'], 2) : '-' }}
+                                        </td>
+                                        <td class="py-2 px-3 text-right font-mono font-bold text-emerald-700 align-top">
+                                            {{ isset($cScore['weighted_contribution']) ? number_format((float) $cScore['weighted_contribution'], 1).'%' : '-' }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
 
-                    <!-- Status Dokumen pada Bagian Ini -->
-                    <div class="p-3.5 bg-slate-50/70 border-t border-slate-200 space-y-2">
-                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Status Dokumen Pendukung</p>
-                        @if ($compDocs->isEmpty())
-                            <p class="text-[11px] text-slate-400 italic">Belum ada dokumen terpasang pada bagian ini.</p>
+                        <!-- Status Dokumen pada Bagian Ini -->
+                        <div class="p-3.5 bg-slate-50/70 border-t border-slate-200 space-y-2">
+                            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Status Dokumen Pendukung</p>
+                            @if ($compDocs->isEmpty())
+                                <p class="text-[11px] text-slate-400 italic">Belum ada dokumen terpasang pada bagian ini.</p>
                         @else
                             <table class="w-full text-left text-[11px] border-collapse border border-slate-200 bg-white">
                                 <thead>
@@ -268,8 +275,9 @@
                                     @endforeach
                                 </tbody>
                             </table>
-                        @endif
-                    </div>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             @endforeach
         </section>

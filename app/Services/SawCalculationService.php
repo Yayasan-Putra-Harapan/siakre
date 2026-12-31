@@ -43,7 +43,9 @@ class SawCalculationService
             static fn (array $item): float => max(0.0, (float) ($item['criterion']->weight ?? 0))
         );
         $totalCompRaw = (float) $components->sum(
-            static fn (RegulationComponent $comp): float => max(0.0, (float) ($comp->weight ?? 0))
+            static fn (RegulationComponent $comp): float => $comp->criteria->isNotEmpty()
+                ? max(0.0, (float) ($comp->weight ?? 0))
+                : 0.0
         );
 
         $criteriaWeights = [];
@@ -57,9 +59,13 @@ class SawCalculationService
             $isDecimalUnitSum = $allCriteriaWeighted && abs($totalCritRaw - 1.0) <= 0.005;
 
             $expectedEqual = round(1 / $criteriaCount, 4);
-            $looksEqual = $allCriteriaWeighted && $allCriteria->every(
-                static fn (array $item): bool => abs((float) $item['criterion']->weight - $expectedEqual) <= 0.0005
-            );
+            $firstPositiveWeight = (float) ($allCriteria->first()['criterion']->weight ?? 0);
+            $allSamePositiveWeight = $allCriteriaWeighted
+                && $firstPositiveWeight > 0
+                && $allCriteria->every(
+                    static fn (array $item): bool => abs((float) $item['criterion']->weight - $firstPositiveWeight) <= 0.0005
+                );
+            $looksEqual = $allSamePositiveWeight;
             $weightMode = $looksEqual ? 'equal_weighting' : 'custom_criterion';
 
             foreach ($allCriteria as $item) {
@@ -71,8 +77,11 @@ class SawCalculationService
                 $raw = $criterion->weight !== null ? (float) $criterion->weight : null;
                 if ($raw === null || $raw <= 0) {
                     $normalized = 0.0;
+                } elseif ($allSamePositiveWeight) {
+                    // Uniform positive weights across all active criteria always use Laplace Equal Weighting round(1/N, 4)
+                    $normalized = $expectedEqual;
                 } elseif ($isDecimalUnitSum) {
-                    // Use exact stored unit weight (e.g. 0.0714) without distorting rounded Laplace sum (0.9996)
+                    // Use exact stored unit weight without distorting custom unit weights
                     $normalized = $raw;
                 } else {
                     $normalized = $raw / $totalCritRaw;
@@ -91,9 +100,13 @@ class SawCalculationService
             $missingWeightsCount = $criteriaCount;
 
             foreach ($components as $component) {
+                if ($component->criteria->isEmpty()) {
+                    continue;
+                }
+
                 $compRaw = $component->weight !== null ? (float) $component->weight : null;
                 $compNorm = ($compRaw !== null && $compRaw > 0) ? ($compRaw / $totalCompRaw) : 0.0;
-                $compCriteriaCount = max(1, $component->criteria->count());
+                $compCriteriaCount = $component->criteria->count();
                 $perCriterionWeight = $compNorm / $compCriteriaCount;
 
                 $componentTotals[$component->id] = $compNorm;
@@ -346,7 +359,7 @@ class SawCalculationService
                     'evidence_target' => 'Unggah ulang berkas revisi pada Komponen '.$compOrder,
                     'doc_status' => DocumentStatus::Revisi->label(),
                 ];
-            } elseif ($compDocs->isEmpty()) {
+            } elseif ($compDocs->isEmpty() && $component->criteria->isNotEmpty()) {
                 $items[] = [
                     'priority' => 'high',
                     'component_order' => $compOrder,

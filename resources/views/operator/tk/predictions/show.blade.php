@@ -11,6 +11,8 @@
     $recommendations = $prediction->recommendations ?? [];
     $syncBadge = $prediction->adminSyncBadge();
     $components = $regulation?->components->sortBy('sort_order')->values() ?? collect();
+    $firstEvaluatedIdx = $components->search(static fn ($c): bool => $c->criteria->isNotEmpty());
+    $firstEvaluatedOrder = $firstEvaluatedIdx !== false ? ($firstEvaluatedIdx + 1) : 1;
 
     $rawScore = min(100, max(0, (float) $prediction->final_score));
     $scorePctFormatted = (string) round($rawScore);
@@ -38,11 +40,11 @@
                 </svg>
                 <span>Cetak / Download PDF</span>
             </a>
-            <a href="{{ route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]) }}"
+            <a href="{{ route('operator.predictions.documents', ['prediction' => $prediction, 'component' => $firstEvaluatedOrder]) }}"
                class="op-hover-border px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 transition">
                 Perbaiki Dokumen
             </a>
-            <a href="{{ route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]) }}"
+            <a href="{{ route('operator.predictions.questions', ['prediction' => $prediction, 'component' => $firstEvaluatedOrder]) }}"
                class="px-4 py-2 rounded-xl text-white text-xs font-bold transition hover:opacity-95"
                style="background-color: {{ $opTheme['primary'] }};">
                 Edit Jawaban &amp; Hitung Ulang
@@ -125,10 +127,12 @@
             </h3>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
                 @foreach ($components as $idx => $comp)
-                    <a href="{{ route('operator.predictions.documents', ['prediction' => $prediction, 'component' => $idx + 1]) }}"
-                       class="op-hover-tile px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-bold transition">
-                        Bagian {{ $idx + 1 }} &rarr;
-                    </a>
+                    @if ($comp->criteria->isNotEmpty())
+                        <a href="{{ route('operator.predictions.documents', ['prediction' => $prediction, 'component' => $idx + 1]) }}"
+                           class="op-hover-tile px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs font-bold transition">
+                            Bagian {{ $idx + 1 }} &rarr;
+                        </a>
+                    @endif
                 @endforeach
             </div>
         </section>
@@ -280,7 +284,9 @@
                             <td colspan="5" class="py-3 px-4 space-y-2">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-sm font-bold text-slate-900">Bagian {{ $cIdx + 1 }}: {{ $comp->name }}</span>
-                                    <span class="text-xs text-slate-500">{{ $compDocs->count() }} Dokumen</span>
+                                    <span class="text-xs {{ $comp->criteria->isEmpty() && $compDocs->isEmpty() ? 'italic text-slate-500' : 'text-slate-500' }}">
+                                        {{ $comp->criteria->isEmpty() && $compDocs->isEmpty() ? $comp->resolvedEmptyCriteriaNote() : $compDocs->count() . ' Dokumen' }}
+                                    </span>
                                 </div>
                                 @if ($compDocs->isNotEmpty())
                                     <div class="space-y-2.5 pt-1">

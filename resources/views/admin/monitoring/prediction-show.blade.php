@@ -277,8 +277,10 @@
                             </div>
 
                             @if ($compDocs->isEmpty())
-                                <div class="p-4 rounded-xl bg-white border border-dashed border-[#B2CCFD] text-center text-xs text-slate-400">
-                                    Tidak ada berkas bukti fisik yang diunggah untuk komponen ini.
+                                <div class="p-4 rounded-xl bg-white border border-dashed border-[#B2CCFD] text-center text-xs text-slate-500 italic">
+                                    {{ ($comp instanceof \App\Models\RegulationComponent && $comp->criteria->isEmpty())
+                                        ? $comp->resolvedEmptyCriteriaNote()
+                                        : 'Tidak ada berkas bukti fisik yang diunggah untuk komponen ini.' }}
                                 </div>
                             @else
                                 <div class="grid grid-cols-1 gap-3">
@@ -477,8 +479,10 @@
                             </div>
 
                             @if ($compAnswers->isEmpty())
-                                <div class="p-4 rounded-xl bg-[#F5F8FE] border border-[#DCE5F6] text-center text-xs text-slate-400">
-                                    Belum ada rincian jawaban evaluasi diri yang tercatat untuk komponen ini.
+                                <div class="p-4 rounded-xl bg-[#F5F8FE] border border-[#DCE5F6] text-center text-xs text-slate-500 italic">
+                                    {{ ($comp instanceof \App\Models\RegulationComponent && $comp->criteria->isEmpty())
+                                        ? $comp->resolvedEmptyCriteriaNote()
+                                        : 'Belum ada rincian jawaban evaluasi diri yang tercatat untuk komponen ini.' }}
                                 </div>
                             @else
                                 <div class="overflow-x-auto rounded-xl border border-[#DCE5F6]">
