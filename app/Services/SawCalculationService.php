@@ -394,7 +394,7 @@ class SawCalculationService
                         'criterion_code' => (string) ($criterion->code ?? $criterion->sort_order),
                         'criterion_title' => $criterion->title,
                         'avg_rating' => $avgRating,
-                        'advice' => 'Skor rata-rata butir masih '.number_format($avgRating, 1).'/4.0 (r_ij = '.number_format($avgRating / 4, 1).'). Lengkapi praktik nyata dan tambahkan dokumen bukti pendukung pada Komponen '.$compOrder.'.',
+                        'advice' => 'Nilai kriteria ini masih rendah (rata-rata '.number_format($avgRating, 1).' dari nilai maksimal 4). Lengkapi praktik nyata dan tambahkan dokumen bukti pendukung pada Komponen '.$compOrder.'.',
                         'evidence_target' => $evidenceTarget,
                         'doc_status' => $compDocStatusLabel,
                     ];
@@ -406,7 +406,7 @@ class SawCalculationService
                         'criterion_code' => (string) ($criterion->code ?? $criterion->sort_order),
                         'criterion_title' => $criterion->title,
                         'avg_rating' => $avgRating,
-                        'advice' => 'Skor cukup baik ('.number_format($avgRating, 1).'/4.0), masih dapat ditingkatkan menuju skala 4 (Sangat Baik) dengan melengkapi bukti implementasi di Komponen '.$compOrder.'.',
+                        'advice' => 'Nilai kriteria ini sudah cukup baik (rata-rata '.number_format($avgRating, 1).' dari nilai maksimal 4), masih dapat ditingkatkan ke nilai 4 (Sangat Baik) dengan melengkapi bukti pendukung di Komponen '.$compOrder.'.',
                         'evidence_target' => $evidenceTarget,
                         'doc_status' => $compDocStatusLabel,
                     ];

@@ -234,6 +234,31 @@
                     $adviceText = preg_replace_callback('/\b(\d+)\.(\d{2,})\b/', static function (array $matches): string {
                         return number_format((float) ($matches[1] . '.' . $matches[2]), 1);
                     }, (string) ($item['advice'] ?? ''));
+                    $adviceText = preg_replace(
+                        '/Skor rata-rata butir masih\s+(\d+(?:\.\d+)?)\/4(?:\.0)?\s*\(r_ij\s*=\s*\d+(?:\.\d+)?\)/i',
+                        'Nilai kriteria ini masih rendah (rata-rata $1 dari nilai maksimal 4)',
+                        (string) $adviceText
+                    );
+                    $adviceText = preg_replace(
+                        '/Skor butir masih rendah\s*\(rata-rata\s*=\s*(\d+(?:\.\d+)?)\/4(?:\.0)?\)/i',
+                        'Nilai kriteria ini masih rendah (rata-rata $1 dari nilai maksimal 4)',
+                        (string) $adviceText
+                    );
+                    $adviceText = preg_replace(
+                        '/Skor cukup baik\s*\((?:rata-rata\s*=\s*)?(\d+(?:\.\d+)?)\/4(?:\.0)?\)/i',
+                        'Nilai kriteria ini sudah cukup baik (rata-rata $1 dari nilai maksimal 4)',
+                        (string) $adviceText
+                    );
+                    $adviceText = preg_replace(
+                        '/\(r_ij\s*=\s*(\d+(?:\.\d+)?)\)/i',
+                        isset($item['avg_rating']) ? '(rata-rata ' . number_format((float) $item['avg_rating'], 1) . ' dari nilai maksimal 4)' : '(rata-rata $1)',
+                        (string) $adviceText
+                    );
+                    $adviceText = preg_replace(
+                        '/(\d+(?:\.\d+)?)\/4\.0\b/',
+                        '$1 dari nilai maksimal 4',
+                        (string) $adviceText
+                    );
                 @endphp
                 <div class="p-4 rounded-2xl border-l-4 space-y-2"
                      style="{{ $isHigh ? 'background-color: #FFF0F0; border-left-color: #FC0606;' : 'background-color: #F8FAFC; border-left-color: #94A3B8;' }}">
@@ -282,9 +307,9 @@
                         @endphp
                         <tr class="bg-slate-50/70">
                             <td colspan="5" class="py-3 px-4 space-y-2">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span class="text-sm font-bold text-slate-900">Bagian {{ $cIdx + 1 }}: {{ $comp->name }}</span>
-                                    <span class="text-xs {{ $comp->criteria->isEmpty() && $compDocs->isEmpty() ? 'italic text-slate-500' : 'text-slate-500' }}">
+                                <div class="flex items-start justify-between gap-6">
+                                    <span class="text-sm font-bold text-slate-900 max-w-[68%] leading-snug">Bagian {{ $cIdx + 1 }}: {{ $comp->name }}</span>
+                                    <span class="text-xs text-right {{ $comp->criteria->isEmpty() && $compDocs->isEmpty() ? 'italic text-slate-500 max-w-[32%]' : 'text-slate-500 font-semibold shrink-0 whitespace-nowrap' }}">
                                         {{ $comp->criteria->isEmpty() && $compDocs->isEmpty() ? $comp->resolvedEmptyCriteriaNote() : $compDocs->count() . ' Dokumen' }}
                                     </span>
                                 </div>

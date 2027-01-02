@@ -5,7 +5,9 @@
     $initial = strtoupper(substr($adminName, 0, 1));
 @endphp
 
-<header x-data="{ mobileMenu: false, userDropdown: false }" class="fixed top-0 inset-x-0 z-40 w-full glass-header select-none">
+<header x-data="{ mobileMenu: false, userDropdown: false }"
+        @notif-opened.window="mobileMenu = false; userDropdown = false"
+        class="fixed top-0 inset-x-0 z-40 w-full glass-header select-none">
     <div class="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
 
         <!-- Left Brand & Logotype (Yayasan Putra Harapan Cobalt Identity) -->
@@ -98,7 +100,7 @@
             <!-- User Menu Popover -->
             <div class="relative" @click.outside="userDropdown = false">
                 <button type="button"
-                        @click="userDropdown = !userDropdown"
+                        @click="if (!userDropdown) { $dispatch('close-popovers'); mobileMenu = false; } userDropdown = !userDropdown"
                         class="flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-[#DCE5F6] bg-white hover:bg-[#EEF4FF] transition cursor-pointer shadow-2xs whitespace-nowrap">
                     <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-[#0F327F] to-[#2563EB] text-white font-bold flex items-center justify-center text-xs shadow-2xs shrink-0">
                         {{ $initial }}
@@ -121,7 +123,7 @@
                      x-transition:leave="transition ease-in duration-100"
                      x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                      x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
-                     class="absolute right-0 mt-2 w-56 rounded-xl bg-white border border-[#DCE5F6] shadow-xl py-1 z-50"
+                     class="absolute right-0 mt-2 w-56 max-w-[calc(100vw-4.5rem)] sm:max-w-none rounded-xl bg-white border border-[#DCE5F6] shadow-xl py-1 z-50"
                      style="display: none;">
                     <div class="px-3 py-2.5 border-b border-[#EDF2FC] bg-[#F5F8FE]/70">
                         <p class="text-xs font-bold text-[#051847] truncate">{{ $adminName }}</p>
@@ -158,7 +160,7 @@
 
             <!-- Mobile Hamburger Toggle (< lg) -->
             <button type="button"
-                    @click="mobileMenu = !mobileMenu"
+                    @click="if (!mobileMenu) { $dispatch('close-popovers'); userDropdown = false; } mobileMenu = !mobileMenu"
                     aria-label="Buka Menu"
                     class="lg:hidden p-2 rounded-xl border border-[#DCE5F6] bg-white hover:bg-[#EEF4FF] text-[#051847] transition cursor-pointer">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" x-show="!mobileMenu">

@@ -15,7 +15,7 @@ enum Jenjang: string
     {
         return match ($this) {
             self::Tpa => 'TPA',
-            self::Paud => 'PAUD',
+            self::Paud => 'KB',
             self::Tk => 'TK',
             self::Sd => 'SD',
             self::Smp => 'SMP',
@@ -30,7 +30,7 @@ enum Jenjang: string
     {
         return match ($this) {
             self::Tpa => 'TPA Putra Harapan',
-            self::Paud => 'PAUD Putra Harapan',
+            self::Paud => 'KB Putra Harapan',
             self::Tk => 'TK Putra Harapan',
             self::Sd => 'SD Putra Harapan',
             self::Smp => 'SMP Putra Harapan',
@@ -130,7 +130,7 @@ enum Jenjang: string
     {
         return match ($this) {
             self::Tpa => 'Taman Penitipan Anak (TPA)',
-            self::Paud => 'Pendidikan Anak Usia Dini (PAUD)',
+            self::Paud => 'Kelompok Bermain (KB)',
             self::Tk => 'Taman Kanak-Kanak (TK)',
             self::Sd => 'Sekolah Dasar (SD)',
             self::Smp => 'Sekolah Menengah Pertama (SMP)',

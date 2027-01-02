@@ -176,25 +176,64 @@
             @endif
         </div>
     @elseif ($activeDraft)
-        <div class="rounded-2xl px-4 sm:px-5 py-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-             style="background-color: {{ $opTheme['light'] }}; border-color: {{ $opTheme['soft_border'] }};">
-            <div class="flex items-center gap-3">
-                <span class="w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 text-xs font-bold"
-                      style="background-color: {{ $opTheme['mid'] }};">
-                    &bull;
-                </span>
-                <p class="text-xs sm:text-sm font-bold" style="color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
-                    Simulasi "{{ $activeDraft->title }}" belum selesai (Komponen {{ $activeDraft->current_component_order }}).
-                </p>
+        @php
+            $isActiveDraftOutdated = $activeDraft->isOutdatedDraft($activeRegulation ?? null, true);
+        @endphp
+        @if ($isActiveDraftOutdated)
+            <div class="rounded-2xl px-4 sm:px-5 py-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                 style="background-color: #FFF0F0; border-color: #FFC1C1;">
+                <div class="flex items-start gap-3">
+                    <span class="w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 font-bold text-xs mt-0.5"
+                          style="background-color: #FC0606;">
+                        !
+                    </span>
+                    <div class="space-y-0.5">
+                        <p class="text-xs sm:text-sm font-extrabold" style="color: #900C0C;">
+                            Draft "{{ $activeDraft->title }}" memakai pedoman lama &amp; tidak dapat dilanjutkan.
+                        </p>
+                        <p class="text-xs font-medium text-rose-800/90 leading-relaxed">
+                            Pedoman aktif telah diperbarui oleh Admin. Hapus draft lama ini lalu mulai simulasi menggunakan pedoman terbaru.
+                        </p>
+                    </div>
+                </div>
+                <form method="POST"
+                      action="{{ route('operator.predictions.destroy', $activeDraft) }}"
+                      data-confirm="Draft &quot;{{ $activeDraft->title }}&quot; masih menggunakan pedoman lama ({{ $activeDraft->regulation_title_snapshot ?: 'Pedoman Lama' }}) dan belum dikirim ke Admin. Hapus draft lama ini sekarang untuk mengganti ke simulasi dengan pedoman terbaru?"
+                      data-confirm-title="Ganti ke Pedoman Baru &amp; Hapus Draft Lama"
+                      data-confirm-button="Ya, Hapus &amp; Ganti Pedoman Baru"
+                      data-confirm-variant="danger"
+                      class="shrink-0">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="from_view" value="replace_outdated">
+                    <button type="submit"
+                            class="w-full sm:w-auto px-4 py-2 rounded-xl text-white text-xs font-bold shrink-0 text-center transition hover:opacity-95 cursor-pointer"
+                            style="background-color: #DC2626;">
+                        Hapus &amp; Ganti Pedoman Baru &rarr;
+                    </button>
+                </form>
             </div>
-            <a href="{{ $activeDraft->current_step === 'questions'
-                    ? route('operator.predictions.questions', ['prediction' => $activeDraft, 'component' => $activeDraft->current_component_order])
-                    : route('operator.predictions.documents', ['prediction' => $activeDraft, 'component' => $activeDraft->current_component_order]) }}"
-               class="px-3.5 py-1.5 rounded-xl text-white text-xs font-bold shrink-0 text-center"
-               style="background-color: {{ $opTheme['primary'] }};">
-                Lanjutkan &rarr;
-            </a>
-        </div>
+        @else
+            <div class="rounded-2xl px-4 sm:px-5 py-3.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                 style="background-color: {{ $opTheme['light'] }}; border-color: {{ $opTheme['soft_border'] }};">
+                <div class="flex items-center gap-3">
+                    <span class="w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 text-xs font-bold"
+                          style="background-color: {{ $opTheme['mid'] }};">
+                        &bull;
+                    </span>
+                    <p class="text-xs sm:text-sm font-bold" style="color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
+                        Simulasi "{{ $activeDraft->title }}" belum selesai (Komponen {{ $activeDraft->current_component_order }}).
+                    </p>
+                </div>
+                <a href="{{ $activeDraft->current_step === 'questions'
+                        ? route('operator.predictions.questions', ['prediction' => $activeDraft, 'component' => $activeDraft->current_component_order])
+                        : route('operator.predictions.documents', ['prediction' => $activeDraft, 'component' => $activeDraft->current_component_order]) }}"
+                   class="px-3.5 py-1.5 rounded-xl text-white text-xs font-bold shrink-0 text-center"
+                   style="background-color: {{ $opTheme['primary'] }};">
+                    Lanjutkan &rarr;
+                </a>
+            </div>
+        @endif
     @endif
 
     <!-- 3. Summary & Activity Area (Inspired Directly by Thunderbird Pinterest Layout) -->

@@ -137,6 +137,31 @@ class AccreditationPrediction extends Model
     }
 
     /**
+     * Determine whether an unfinished draft belongs to an outdated/inactive BAN-PDM regulation
+     * and must therefore be deleted & replaced with a simulation using the current active regulation.
+     */
+    public function isOutdatedDraft(?AssessmentRegulation $activeRegulation = null, bool $activeRegulationResolved = false): bool
+    {
+        if ($this->status !== 'draft') {
+            return false;
+        }
+
+        if (! $this->regulation_id) {
+            return true;
+        }
+
+        $resolvedActive = $activeRegulationResolved
+            ? $activeRegulation
+            : ($activeRegulation ?? ($this->jenjang ? AssessmentRegulation::activeForJenjang($this->jenjang) : null));
+
+        if ($resolvedActive === null) {
+            return true;
+        }
+
+        return (int) $this->regulation_id !== (int) $resolvedActive->id;
+    }
+
+    /**
      * Synchronize aggregated admin verification state from child prediction documents.
      */
     public function syncAdminVerificationStatus(): void

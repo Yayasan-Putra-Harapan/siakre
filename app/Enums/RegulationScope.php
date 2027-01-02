@@ -18,7 +18,7 @@ enum RegulationScope: string
     public function fullDescription(): string
     {
         return match ($this) {
-            self::Paud => 'PAUD (TPA, PAUD, TK)',
+            self::Paud => 'PAUD (TPA, KB, TK)',
             self::Dasmen => 'DASMEN (SD, SMP, SMA)',
         };
     }

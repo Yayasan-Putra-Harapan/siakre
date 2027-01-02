@@ -240,7 +240,7 @@ class MasterDataIntegrationTest extends TestCase
         $crit = $comp->criteria()->create(['code' => 'C1', 'title' => 'Kriteria 1', 'weight' => 1.0, 'sort_order' => 1]);
         $crit->questions()->create(['question_text' => 'Pertanyaan 1?', 'sort_order' => 1]);
 
-        // Database stays synced with raw Master Data (PG / Playgroup Putra Harapan) while UI presents PAUD
+        // Database stays synced with raw Master Data (PG / Playgroup Putra Harapan) while UI presents KB
         $this->assertDatabaseHas('school_units', [
             'code' => Jenjang::Paud->value,
             'master_code' => 'PG',
@@ -249,8 +249,8 @@ class MasterDataIntegrationTest extends TestCase
 
         $this->actingAs($pgOp)->get(route('operator.dashboard'))
             ->assertStatus(200)
-            ->assertSee('PAUD Putra Harapan')
-            ->assertSee('PAUD')
+            ->assertSee('KB Putra Harapan')
+            ->assertSee('KB')
             ->assertDontSee('Playgroup Putra Harapan');
 
         $this->actingAs($pgOp)
@@ -544,7 +544,7 @@ class MasterDataIntegrationTest extends TestCase
             ->assertStatus(200)
             ->assertSeeInOrder([
                 'TPA Putra Harapan',
-                'PAUD Putra Harapan',
+                'KB Putra Harapan',
                 'TK Putra Harapan',
                 'SD Putra Harapan',
                 'SMP Putra Harapan',

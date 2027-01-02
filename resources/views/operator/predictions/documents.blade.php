@@ -186,7 +186,45 @@
           enctype="multipart/form-data"
           x-data="{
               selectedArchiveIds: [],
-              archiveSearch: ''
+              openFolderIds: [],
+              archiveSearch: '',
+              toggleOpenFolder(folderId) {
+                  if (this.openFolderIds.includes(folderId)) {
+                      this.openFolderIds = this.openFolderIds.filter(id => id !== folderId);
+                  } else {
+                      this.openFolderIds = [...this.openFolderIds, folderId];
+                  }
+              },
+              isFolderOpen(folderId, searchText = '') {
+                  const q = this.archiveSearch.trim().toLowerCase();
+                  if (q !== '') {
+                      return String(searchText || '').includes(q);
+                  }
+                  return this.openFolderIds.includes(folderId);
+              },
+              toggleDriveFolder(unattachedIds) {
+                  const strIds = (unattachedIds || []).map(String);
+                  if (strIds.length === 0) return;
+                  const allSelected = strIds.every(id => this.selectedArchiveIds.includes(id));
+                  if (allSelected) {
+                      this.selectedArchiveIds = this.selectedArchiveIds.filter(id => !strIds.includes(id));
+                  } else {
+                      this.selectedArchiveIds = Array.from(new Set([...this.selectedArchiveIds, ...strIds]));
+                  }
+              },
+              isFolderFullySelected(unattachedIds) {
+                  const strIds = (unattachedIds || []).map(String);
+                  return strIds.length > 0 && strIds.every(id => this.selectedArchiveIds.includes(id));
+              },
+              isFolderPartiallySelected(unattachedIds) {
+                  const strIds = (unattachedIds || []).map(String);
+                  const count = strIds.filter(id => this.selectedArchiveIds.includes(id)).length;
+                  return count > 0 && count < strIds.length;
+              },
+              countSelectedInFolder(unattachedIds) {
+                  const strIds = (unattachedIds || []).map(String);
+                  return strIds.filter(id => this.selectedArchiveIds.includes(id)).length;
+              }
           }"
           class="space-y-6">
         @csrf
@@ -197,20 +235,22 @@
                 {{ $componentDocuments->isNotEmpty() ? 'Tambah Berkas Komponen '.$componentOrder : 'Upload Berkas Komponen '.$componentOrder }}
             </h3>
 
-            <!-- Source 1: Device -->
+            <!-- Source 1: Device (Multiple Files or Whole Folder) -->
             <div class="space-y-3">
                 <label class="block text-xs font-bold text-slate-800">
-                    1. Pilih File dari Komputer / HP
+                    1. Pilih Banyak File atau Upload 1 Folder dari Komputer / HP
                 </label>
 
                 <x-shared.file-dropzone
                     input-id="prediction_files_upload"
                     name="files[]"
                     :multiple="true"
+                    :allow-folder="true"
+                    folder-button-label="Upload 1 Folder"
                     accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.txt"
-                    :title="'Pilih file atau seret ke sini'"
+                    :title="'Pilih banyak file sekaligus, pilih 1 folder penuh, atau seret ke sini'"
                     button-label="Pilih Banyak File"
-                    subtitle="PDF, Word, Excel, PowerPoint, JPG, PNG, TXT • Maks. 20 MB"
+                    subtitle="Bisa pilih banyak file sekaligus atau kirim 1 folder berisi berkas (PDF, Office, JPG/PNG, TXT • Maks. 20 MB/file)"
                     :accent="$opTheme['primary']"
                     :accent-dark="$opTheme['dark']"
                     :bg-tint="$opTheme['bg_tint']"
@@ -250,7 +290,7 @@
                     @if ($archiveFiles->isNotEmpty())
                         <input type="text"
                                x-model="archiveSearch"
-                               placeholder="Cari file di Drive..."
+                               placeholder="Cari folder atau file di Drive..."
                                class="w-full sm:w-64 px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none transition">
                     @endif
                 </div>
@@ -262,11 +302,24 @@
                         <a href="{{ route('operator.drive.index') }}" class="font-bold underline shrink-0">Buka Drive</a>
                     </div>
                 @else
-                    <div class="max-h-72 overflow-y-auto divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-                        @foreach ($archiveFiles as $af)
+                    @php
+                        $treeFolders = $driveTree['folders'] ?? [];
+                        $rootDriveFiles = $driveTree['root_files'] ?? collect();
+                    @endphp
+                    <div class="max-h-96 overflow-y-auto divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                        @if (!empty($treeFolders))
+                            @include('operator.predictions._drive-folder-tree', [
+                                'folderNodes' => $treeFolders,
+                                'depth' => 0,
+                                'opTheme' => $opTheme,
+                                'attachedArchiveIds' => $attachedArchiveIds,
+                            ])
+                        @endif
+
+                        @foreach ($rootDriveFiles as $af)
                             @php
                                 $isAlreadyOnComp = in_array($af->id, $attachedArchiveIds, true);
-                                $searchHaystack = strtolower(($af->folder?->name ?? 'root drive').' '.$af->title.' '.$af->file_name);
+                                $searchHaystack = strtolower(trim(($af->title ?? '').' '.$af->file_name));
                                 $afPreviewPayload = \Illuminate\Support\Js::from([
                                     'url' => route('operator.drive.files.preview', $af),
                                     'downloadUrl' => route('operator.drive.files.download', $af),
@@ -274,7 +327,7 @@
                                     'extension' => strtolower($af->file_extension ?? pathinfo($af->file_name, PATHINFO_EXTENSION)),
                                 ]);
                             @endphp
-                            <div x-show="archiveSearch === '' || {{ \Illuminate\Support\Js::from($searchHaystack) }}.includes(archiveSearch.toLowerCase())"
+                            <div x-show="archiveSearch.trim() === '' || {{ \Illuminate\Support\Js::from($searchHaystack) }}.includes(archiveSearch.trim().toLowerCase())"
                                  class="op-hover-row p-3 sm:px-4 flex items-center justify-between gap-3 transition">
                                 <label class="flex items-center gap-3 min-w-0 flex-1 {{ $isAlreadyOnComp ? 'opacity-60' : 'cursor-pointer' }}">
                                     <input type="checkbox"
@@ -282,12 +335,13 @@
                                            value="{{ $af->id }}"
                                            x-model="selectedArchiveIds"
                                            @disabled($isAlreadyOnComp)
-                                           class="w-4 h-4 rounded border-slate-300 cursor-pointer"
+                                           class="w-4 h-4 rounded border-slate-300 cursor-pointer shrink-0"
                                            style="accent-color: {{ $opTheme['primary'] }};">
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="px-2 py-0.2 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">
-                                                {{ $af->folder?->name ?? 'Drive Utama' }}
+                                            <span class="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold uppercase border"
+                                                  style="background-color: {{ $opTheme['light'] }}; color: {{ $opTheme['deep'] ?? $opTheme['dark'] }}; border-color: {{ $opTheme['soft_border'] }};">
+                                                {{ strtoupper($af->file_extension) }}
                                             </span>
                                             <span class="text-xs font-bold text-slate-900 truncate">{{ $af->title ?: $af->file_name }}</span>
                                             @if ($isAlreadyOnComp)

@@ -192,11 +192,11 @@
                 @endphp
 
                 <div class="rounded-xl border border-slate-300 overflow-hidden space-y-0">
-                    <div class="px-4 py-2.5 bg-[#051847] text-white flex items-center justify-between gap-2">
-                        <h2 class="text-xs sm:text-sm font-extrabold">
+                    <div class="px-4 py-2.5 bg-[#051847] text-white flex items-start justify-between gap-6">
+                        <h2 class="text-xs sm:text-sm font-extrabold max-w-[65%] leading-snug">
                             Bagian {{ $index + 1 }}: {{ $comp->name ?? 'Komponen Penilaian' }}
                         </h2>
-                        <span class="text-[11px] font-mono text-[#C9DCFE]">
+                        <span class="text-[11px] font-mono text-[#C9DCFE] shrink-0 whitespace-nowrap text-right">
                             {{ $compAnswers->count() }} Jawaban &bull; {{ $compDocs->count() }} Dokumen
                         </span>
                     </div>

@@ -1187,7 +1187,7 @@ class OperatorModuleTest extends TestCase
 
         $unitCases = [
             ['operator' => $tpaOperator, 'jenjang' => Jenjang::Tpa, 'label' => 'TPA', 'unit_name' => 'TPA Putra Harapan', 'other' => $paudOperator],
-            ['operator' => $paudOperator, 'jenjang' => Jenjang::Paud, 'label' => 'PAUD', 'unit_name' => 'PAUD Putra Harapan', 'other' => $tkOperator],
+            ['operator' => $paudOperator, 'jenjang' => Jenjang::Paud, 'label' => 'KB', 'unit_name' => 'KB Putra Harapan', 'other' => $tkOperator],
             ['operator' => $tkOperator, 'jenjang' => Jenjang::Tk, 'label' => 'TK', 'unit_name' => 'TK Putra Harapan', 'other' => $tpaOperator],
         ];
 
@@ -1544,5 +1544,306 @@ class OperatorModuleTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Bagian 4: Komponen Hasil Belajar Peserta Didik')
             ->assertSee('Diperhitungkan dari hasil analisis asesmen nasional');
+    }
+
+    public function test_operator_can_upload_multiple_files_at_once_in_drive_and_attach_whole_folder_in_simulation(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.multifile');
+        $smpOperator = $this->createOperator(Jenjang::Smp, 'smp.otherunit');
+
+        $this->createActiveDasmenRegulation($admin);
+
+        // 1. Create a Drive folder + nested subfolder for SD operator
+        $this->actingAs($sdOperator)->post(route('operator.drive.folders.store'), [
+            'name' => 'Bukti Komponen 1 Lengkap',
+        ])->assertRedirect(route('operator.drive.index'));
+
+        $mainFolder = ArchiveFolder::where('user_id', $sdOperator->id)
+            ->where('name', 'Bukti Komponen 1 Lengkap')
+            ->firstOrFail();
+
+        $this->actingAs($sdOperator)->post(route('operator.drive.folders.store'), [
+            'parent_id' => $mainFolder->id,
+            'name' => 'Subfolder RPP',
+        ])->assertRedirect(route('operator.drive.index', ['folder' => $mainFolder->id]));
+
+        $subFolder = ArchiveFolder::where('parent_id', $mainFolder->id)->firstOrFail();
+
+        // 2. Upload 3 files simultaneously into mainFolder in Drive Sekolah
+        $this->actingAs($sdOperator)->post(route('operator.drive.files.store'), [
+            'archive_folder_id' => $mainFolder->id,
+            'title' => 'Paket Bukti K1',
+            'files' => [
+                UploadedFile::fake()->createWithContent('observasi-kelas.pdf', '%PDF-1.4 File 1'),
+                UploadedFile::fake()->createWithContent('wawancara-siswa.pdf', '%PDF-1.4 File 2'),
+                UploadedFile::fake()->create('dokumentasi-kbm.jpg', 120, 'image/jpeg'),
+            ],
+        ])->assertRedirect(route('operator.drive.index', ['folder' => $mainFolder->id]));
+
+        // And upload 1 file into nested subfolder
+        $this->actingAs($sdOperator)->post(route('operator.drive.files.store'), [
+            'archive_folder_id' => $subFolder->id,
+            'files' => [
+                UploadedFile::fake()->createWithContent('modul-ajar-sd.pdf', '%PDF-1.4 Modul'),
+            ],
+        ])->assertRedirect(route('operator.drive.index', ['folder' => $subFolder->id]));
+
+        // And upload 1 root file stored outside any folder
+        $this->actingAs($sdOperator)->post(route('operator.drive.files.store'), [
+            'files' => [
+                UploadedFile::fake()->createWithContent('file-luar-folder.pdf', '%PDF-1.4 Root File'),
+            ],
+        ])->assertRedirect(route('operator.drive.index'));
+
+        $this->assertSame(3, ArchiveFile::where('archive_folder_id', $mainFolder->id)->count());
+        $this->assertSame(1, ArchiveFile::where('archive_folder_id', $subFolder->id)->count());
+        $this->assertSame(1, ArchiveFile::where('user_id', $sdOperator->id)->whereNull('archive_folder_id')->count());
+
+        // Create a folder owned by SMP operator to verify cross-unit isolation
+        $this->actingAs($smpOperator)->post(route('operator.drive.folders.store'), [
+            'name' => 'Folder Rahasia SMP',
+        ]);
+        $smpFolder = ArchiveFolder::where('user_id', $smpOperator->id)->firstOrFail();
+
+        // 3. Start Simulation and verify hierarchical folder tree (folder -> subfolder -> files) + root file below folders
+        $this->actingAs($sdOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Upload Folder & Multi File',
+            'academic_year' => '2025/2026',
+        ])->assertRedirect();
+
+        $prediction = AccreditationPrediction::where('title', 'Simulasi Upload Folder & Multi File')->firstOrFail();
+
+        $docPage = $this->actingAs($sdOperator)
+            ->get(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 1]));
+
+        $docPage->assertStatus(200)
+            ->assertSee('Upload 1 Folder')
+            ->assertSee('Lihat isi')
+            ->assertSeeInOrder([
+                'Bukti Komponen 1 Lengkap',
+                'Subfolder RPP',
+                'modul-ajar-sd.pdf',
+                'observasi-kelas.pdf',
+                'file-luar-folder.pdf',
+            ]);
+
+        // Verify folder file checkbox is rendered once (inside its folder tree, never duplicated at root)
+        $folderFile = ArchiveFile::where('file_name', 'observasi-kelas.pdf')->firstOrFail();
+        $this->assertSame(
+            1,
+            substr_count($docPage->getContent(), 'name="archive_ids[]"'."\n".'                                   value="'.$folderFile->id.'"')
+            + substr_count($docPage->getContent(), 'value="'.$folderFile->id.'"'."\n".'                                           x-model="selectedArchiveIds"')
+        );
+
+        // Cross-unit folder attachment attempt must return 403
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'after_action' => 'next',
+            'archive_folder_ids' => [$smpFolder->id],
+        ])->assertStatus(403);
+
+        // 4. Attach the entire Drive folder (3 direct files + 1 subfolder file) PLUS 2 simultaneous local folder files
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'after_action' => 'next',
+            'archive_folder_ids' => [$mainFolder->id],
+            'files' => [
+                UploadedFile::fake()->createWithContent('lokal-folder-1.pdf', '%PDF-1.4 Local 1'),
+                UploadedFile::fake()->createWithContent('lokal-folder-2.pdf', '%PDF-1.4 Local 2'),
+            ],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+        $this->assertSame(6, $prediction->documents()->count());
+        $this->assertSame(4, $prediction->documents()->where('source_type', 'archive')->count());
+        $this->assertSame(2, $prediction->documents()->where('source_type', 'upload')->count());
+    }
+
+    public function test_operator_workflow_steps_2_3_4_are_fulfilled_even_when_step_1_drive_is_skipped(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $kbOperator = $this->createOperator(Jenjang::Paud, 'kb.skip-drive');
+
+        $bundle = $this->createActivePaudRegulation($admin);
+        [$q1, $q2] = $bundle['questions'];
+
+        $this->assertSame([1 => false, 2 => false, 3 => false, 4 => false], $kbOperator->operatorWorkflowSteps());
+
+        // Jump straight to Step 2 (Start & Upload Document directly from device without using Drive Sekolah)
+        $this->actingAs($kbOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi KB Tanpa Drive',
+            'academic_year' => '2025/2026',
+        ])->assertRedirect();
+
+        $prediction = AccreditationPrediction::where('title', 'Simulasi KB Tanpa Drive')->firstOrFail();
+
+        $this->actingAs($kbOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 1,
+            'after_action' => 'next',
+            'files' => [UploadedFile::fake()->createWithContent('bukti-kb-k1.pdf', '%PDF-1.4 K1')],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 1]));
+
+        // Step 2 is immediately Terpenuhi even though Step 1 (Drive) is still false
+        $this->assertSame([1 => false, 2 => true, 3 => false, 4 => false], $kbOperator->fresh()->operatorWorkflowSteps());
+
+        // Complete remaining components -> Step 3 becomes Terpenuhi
+        $this->actingAs($kbOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 1,
+            'answers' => [$q1->id => 4],
+        ])->assertRedirect(route('operator.predictions.documents', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($kbOperator)->post(route('operator.predictions.documents.save', $prediction), [
+            'component_order' => 2,
+            'after_action' => 'next',
+            'files' => [UploadedFile::fake()->createWithContent('bukti-kb-k2.pdf', '%PDF-1.4 K2')],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $prediction, 'component' => 2]));
+
+        $this->actingAs($kbOperator)->post(route('operator.predictions.questions.save', $prediction), [
+            'component_order' => 2,
+            'answers' => [$q2->id => 4],
+        ])->assertRedirect(route('operator.predictions.show', $prediction));
+
+        // Viewing the result page marks Step 4 Terpenuhi while Step 1 remains false
+        $this->actingAs($kbOperator)->get(route('operator.predictions.show', $prediction))->assertStatus(200);
+
+        $this->assertSame([1 => false, 2 => true, 3 => true, 4 => true], $kbOperator->fresh()->operatorWorkflowSteps());
+
+        $dashboardHtml = $this->actingAs($kbOperator)->get(route('operator.dashboard'))->assertStatus(200)->getContent();
+        $this->assertSame(3, substr_count($dashboardHtml, '<span>Terpenuhi</span>'));
+    }
+
+    public function test_outdated_draft_shows_red_warning_blocks_resuming_and_deletes_unsubmitted_draft(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $sdOperator = $this->createOperator(Jenjang::Sd, 'sd.outdated-draft');
+
+        // 1. Old active regulation
+        $oldBundle = $this->createActiveDasmenRegulation($admin);
+        $oldReg = $oldBundle['regulation'];
+        [$dq1, $dq2, $dq3, $dq4] = $oldBundle['questions'];
+
+        // Create 1 completed simulation under Old Regulation (must stay preserved in history!)
+        $this->actingAs($sdOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Simulasi Lama Sudah Dikirim',
+            'academic_year' => '2025/2026',
+        ])->assertRedirect();
+        $completedSim = AccreditationPrediction::where('title', 'Simulasi Lama Sudah Dikirim')->firstOrFail();
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $completedSim), [
+            'component_order' => 1,
+            'after_action' => 'next',
+            'files' => [UploadedFile::fake()->createWithContent('final-k1.pdf', '%PDF-1.4 K1')],
+        ]);
+        $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $completedSim), [
+            'component_order' => 1,
+            'answers' => [$dq1->id => 4, $dq2->id => 4],
+        ]);
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $completedSim), [
+            'component_order' => 2,
+            'after_action' => 'next',
+            'files' => [UploadedFile::fake()->createWithContent('final-k2.pdf', '%PDF-1.4 K2')],
+        ]);
+        $this->actingAs($sdOperator)->post(route('operator.predictions.questions.save', $completedSim), [
+            'component_order' => 2,
+            'answers' => [$dq3->id => 4, $dq4->id => 4],
+        ])->assertRedirect(route('operator.predictions.show', $completedSim));
+
+        // Create 1 unfinished draft under Old Regulation with 1 uploaded temporary file
+        $this->actingAs($sdOperator)->post(route('operator.predictions.start'), [
+            'title' => 'Draft Pedoman Lama Belum Selesai',
+            'academic_year' => '2025/2026',
+        ])->assertRedirect();
+        $outdatedDraft = AccreditationPrediction::where('title', 'Draft Pedoman Lama Belum Selesai')->firstOrFail();
+
+        $this->actingAs($sdOperator)->post(route('operator.predictions.documents.save', $outdatedDraft), [
+            'component_order' => 1,
+            'after_action' => 'next',
+            'files' => [UploadedFile::fake()->createWithContent('temp-draft-lama.pdf', '%PDF-1.4 Draft')],
+        ])->assertRedirect(route('operator.predictions.questions', ['prediction' => $outdatedDraft, 'component' => 1]));
+
+        $draftDocPath = $outdatedDraft->documents()->firstOrFail()->file_path;
+        Storage::disk('local')->assertExists($draftDocPath);
+
+        // 2. Admin activates a NEW BAN-PDM regulation for DASMEN (superseding $oldReg)
+        $newReg = AssessmentRegulation::create([
+            'title' => 'Instrumen BAN-PDM DASMEN Edisi Baru 2027',
+            'regulation_number' => 'SK-BARU/2027',
+            'year' => 2027,
+            'jenjang' => RegulationScope::Dasmen,
+            'status' => RegulationStatus::Draft,
+            'is_active' => false,
+            'grade_a_min' => 91,
+            'grade_b_min' => 81,
+            'grade_c_min' => 71,
+            'uploaded_by' => $admin->id,
+        ]);
+        $newComp = \App\Models\RegulationComponent::create([
+            'assessment_regulation_id' => $newReg->id,
+            'code' => 'K-1',
+            'name' => 'Komponen Baru 2027',
+            'sort_order' => 1,
+        ]);
+        $newCrit = \App\Models\RegulationCriterion::create([
+            'regulation_component_id' => $newComp->id,
+            'code' => 'C1',
+            'title' => 'Kriteria Baru 2027',
+            'weight' => 1.0,
+            'sort_order' => 1,
+        ]);
+        \App\Models\RegulationQuestion::create([
+            'regulation_criterion_id' => $newCrit->id,
+            'question_text' => 'Pertanyaan Baru 2027?',
+            'sort_order' => 1,
+        ]);
+        $newReg->activateBy($admin->id);
+
+        $this->assertFalse($oldReg->fresh()->is_active);
+        $this->assertTrue($outdatedDraft->fresh()->isOutdatedDraft());
+        $this->assertFalse($completedSim->fresh()->isOutdatedDraft());
+
+        // 3. Dashboard, Simulasi Index, and History render the red outdated-draft warning & replacement button
+        $this->actingAs($sdOperator)->get(route('operator.dashboard'))
+            ->assertStatus(200)
+            ->assertSee('memakai pedoman lama')
+            ->assertSee('Hapus &amp; Ganti Pedoman Baru', false);
+
+        $this->actingAs($sdOperator)->get(route('operator.predictions.index'))
+            ->assertStatus(200)
+            ->assertSee('Pedoman Lama')
+            ->assertSee('Hapus &amp; Ganti Pedoman Baru', false);
+
+        $this->actingAs($sdOperator)->get(route('operator.predictions.history'))
+            ->assertStatus(200)
+            ->assertSee('Draft Pedoman Lama')
+            ->assertSee('Hapus &amp; Ganti Pedoman Baru', false);
+
+        // 4. Attempting to resume the outdated draft via URL or POST is blocked with red error flash
+        $this->actingAs($sdOperator)
+            ->get(route('operator.predictions.documents', ['prediction' => $outdatedDraft, 'component' => 1]))
+            ->assertRedirect(route('operator.predictions.index'))
+            ->assertSessionHas('error');
+
+        $this->actingAs($sdOperator)
+            ->get(route('operator.predictions.questions', ['prediction' => $outdatedDraft, 'component' => 1]))
+            ->assertRedirect(route('operator.predictions.index'))
+            ->assertSessionHas('error');
+
+        // 5. Confirming "Hapus & Ganti Pedoman Baru" deletes the outdated draft + temp file while keeping completed history safe
+        $this->actingAs($sdOperator)
+            ->delete(route('operator.predictions.destroy', $outdatedDraft), [
+                'from_view' => 'replace_outdated',
+            ])
+            ->assertRedirect(route('operator.predictions.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('accreditation_predictions', ['id' => $outdatedDraft->id]);
+        Storage::disk('local')->assertMissing($draftDocPath);
+        $this->assertDatabaseHas('accreditation_predictions', ['id' => $completedSim->id, 'status' => 'calculated']);
     }
 }

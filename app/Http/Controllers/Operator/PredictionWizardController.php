@@ -10,6 +10,7 @@ use App\Models\AccreditationDocument;
 use App\Models\AccreditationPrediction;
 use App\Models\AccreditationPredictionAnswer;
 use App\Models\ArchiveFile;
+use App\Models\ArchiveFolder;
 use App\Models\AssessmentRegulation;
 use App\Models\RegulationComponent;
 use App\Models\User;
@@ -54,6 +55,7 @@ class PredictionWizardController extends Controller
         }
 
         $predictions = AccreditationPrediction::forSchoolUnit($unitId, $operator->id)
+            ->active()
             ->latest('updated_at')
             ->get();
 
@@ -88,6 +90,9 @@ class PredictionWizardController extends Controller
             'title' => ['nullable', 'string', 'max:255'],
             'academic_year' => ['nullable', 'string', 'max:20'],
         ]);
+
+        // Automatically clean up any unfinished unsubmitted drafts tied to old/superseded regulations
+        $this->purgeOutdatedDraftsForUnit($unitId, $operator->id, $activeRegulation);
 
         $seq = AccreditationPrediction::forSchoolUnit($unitId, $operator->id)->count() + 1;
         $defaultTitle = 'Simulasi Prediksi '.($unit?->displayCode() ?: $jenjang->label()).' #'.$seq;
@@ -125,6 +130,9 @@ class PredictionWizardController extends Controller
     {
         $operator = $request->user();
         $this->ensurePredictionOwner($prediction, $operator);
+        if ($outdatedRedirect = $this->guardOutdatedDraft($prediction)) {
+            return $outdatedRedirect;
+        }
         $unitId = $prediction->school_unit_id ?? $operator->activeUnitId();
 
         $regulation = $this->resolvePredictionRegulation($prediction);
@@ -179,6 +187,8 @@ class PredictionWizardController extends Controller
         $documentsByComponent = $allDocs->groupBy('regulation_component_id');
         $answeredQuestionIds = $prediction->answers()->pluck('regulation_question_id')->all();
         $archiveFiles = ArchiveFile::forSchoolUnit($unitId, $operator->id)->with('folder')->latest()->get();
+        $attachedArchiveIds = $componentDocuments->pluck('archive_file_id')->filter()->map(static fn ($id): int => (int) $id)->all();
+        $driveTree = $this->buildDriveTree($unitId, $operator->id, $archiveFiles, $attachedArchiveIds);
 
         return view($this->resolveOperatorView($operator, 'predictions.documents'), [
             'operator' => $operator,
@@ -193,6 +203,7 @@ class PredictionWizardController extends Controller
             'documentsByComponent' => $documentsByComponent,
             'answeredQuestionIds' => $answeredQuestionIds,
             'archiveFiles' => $archiveFiles,
+            'driveTree' => $driveTree,
             'firstIncomplete' => $firstIncomplete,
         ]);
     }
@@ -205,6 +216,9 @@ class PredictionWizardController extends Controller
     {
         $operator = $request->user();
         $this->ensurePredictionOwner($prediction, $operator);
+        if ($outdatedRedirect = $this->guardOutdatedDraft($prediction)) {
+            return $outdatedRedirect;
+        }
 
         $regulation = $this->resolvePredictionRegulation($prediction);
         if (! $regulation) {
@@ -235,6 +249,8 @@ class PredictionWizardController extends Controller
             'files.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,txt', 'max:20480'],
             'archive_ids' => ['nullable', 'array'],
             'archive_ids.*' => ['integer'],
+            'archive_folder_ids' => ['nullable', 'array'],
+            'archive_folder_ids.*' => ['integer'],
             'document_title' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
             'after_action' => ['nullable', 'string', 'in:stay,next,recalculate'],
@@ -266,6 +282,14 @@ class PredictionWizardController extends Controller
 
         $uploadedFiles = $request->file('files', []) ?: [];
         $archiveIds = array_values(array_unique(array_filter(array_map('intval', $request->input('archive_ids', [])))));
+        $archiveFolderIds = array_values(array_unique(array_filter(array_map('intval', $request->input('archive_folder_ids', [])))));
+
+        if ($archiveFolderIds !== []) {
+            $unitIdForFolders = $prediction->school_unit_id ?? $operator->activeUnitId();
+            $folderFileIds = $this->resolveArchiveFileIdsFromFolders($archiveFolderIds, $operator, $unitIdForFolders);
+            $archiveIds = array_values(array_unique(array_merge($archiveIds, $folderFileIds)));
+        }
+
         $customTitle = trim((string) $request->input('document_title', ''));
         $customDesc = trim((string) $request->input('description', ''));
         $hasDocumentChange = false;
@@ -482,6 +506,9 @@ class PredictionWizardController extends Controller
     {
         $operator = $request->user();
         $this->ensurePredictionOwner($prediction, $operator);
+        if ($outdatedRedirect = $this->guardOutdatedDraft($prediction)) {
+            return $outdatedRedirect;
+        }
 
         $regulation = $this->resolvePredictionRegulation($prediction);
         if (! $regulation) {
@@ -564,6 +591,9 @@ class PredictionWizardController extends Controller
     {
         $operator = $request->user();
         $this->ensurePredictionOwner($prediction, $operator);
+        if ($outdatedRedirect = $this->guardOutdatedDraft($prediction)) {
+            return $outdatedRedirect;
+        }
 
         $regulation = $this->resolvePredictionRegulation($prediction);
         if (! $regulation) {
@@ -681,7 +711,10 @@ class PredictionWizardController extends Controller
     {
         $operator = $request->user();
         $operator->markOperatorWorkflowStep4IfReady();
-        $unitId = $operator->activeUnitId();
+        $unit = $operator->resolvedSchoolUnit();
+        $unitId = $unit?->id ?? $operator->activeUnitId();
+        $jenjang = $unit?->jenjang ?? $operator->jenjang;
+        $activeRegulation = $jenjang ? AssessmentRegulation::activeForJenjang($jenjang) : null;
         $view = $request->string('view', 'aktif')->value() === 'arsip' ? 'arsip' : 'aktif';
 
         $baseQuery = AccreditationPrediction::forSchoolUnit($unitId, $operator->id);
@@ -705,6 +738,7 @@ class PredictionWizardController extends Controller
         return view($this->resolveOperatorView($operator, 'predictions.history'), [
             'operator' => $operator,
             'predictions' => $predictions,
+            'activeRegulation' => $activeRegulation,
             'view' => $view,
             'activeCount' => $activeCount,
             'archivedCount' => $archivedCount,
@@ -751,9 +785,7 @@ class PredictionWizardController extends Controller
         $operator = $request->user();
         $this->ensurePredictionOwner($prediction, $operator);
 
-        if (! $request->session()->has('success')) {
-            $operator->markOperatorWorkflowStep4IfReady();
-        }
+        $operator->markOperatorWorkflowStep4IfReady();
 
         $prediction->load(['regulation.components.criteria.questions', 'documents.component', 'documents.operator', 'answers', 'operator']);
         $regulation = $prediction->regulation;
@@ -774,6 +806,7 @@ class PredictionWizardController extends Controller
     {
         $operator = $request->user();
         $this->ensurePredictionOwner($prediction, $operator);
+        $operator->markOperatorWorkflowStep4IfReady();
 
         $prediction->load([
             'regulation.components.criteria.questions',
@@ -821,6 +854,65 @@ class PredictionWizardController extends Controller
     {
         $this->ensurePredictionOwner($prediction, $request->user());
         $title = $prediction->title;
+        $this->deletePredictionAndFiles($prediction);
+
+        $fromView = (string) $request->input('from_view', '');
+        if ($fromView === 'replace_outdated') {
+            return redirect()
+                ->route('operator.predictions.index')
+                ->with('success', "Draft pedoman lama \"{$title}\" berhasil dihapus. Silakan mulai simulasi baru menggunakan pedoman aktif terbaru.");
+        }
+
+        if ($fromView === 'index') {
+            return redirect()
+                ->route('operator.predictions.index')
+                ->with('success', "Draft simulasi \"{$title}\" berhasil dihapus permanen.");
+        }
+
+        $redirectParams = $fromView === 'arsip' ? ['view' => 'arsip'] : [];
+
+        return redirect()
+            ->route('operator.predictions.history', $redirectParams)
+            ->with('success', "Riwayat prediksi \"{$title}\" berhasil dihapus permanen beserta dokumen dan notifikasi terkait.");
+    }
+
+    /**
+     * Block resuming any unfinished draft whose BAN-PDM regulation has been superseded or deactivated.
+     */
+    private function guardOutdatedDraft(AccreditationPrediction $prediction): ?RedirectResponse
+    {
+        if (! $prediction->isOutdatedDraft()) {
+            return null;
+        }
+
+        $oldRegTitle = $prediction->regulation_title_snapshot ?: 'Pedoman Lama';
+
+        return redirect()
+            ->route('operator.predictions.index')
+            ->with('error', "Draft simulasi \"{$prediction->title}\" tidak dapat dilanjutkan karena masih memakai pedoman lama ({$oldRegTitle}). Silakan hapus draft lama tersebut dan mulai simulasi menggunakan pedoman terbaru.");
+    }
+
+    /**
+     * Permanently delete all unfinished drafts for a school unit that belong to superseded/inactive regulations.
+     */
+    private function purgeOutdatedDraftsForUnit(?int $unitId, int $operatorId, AssessmentRegulation $activeRegulation): void
+    {
+        $drafts = AccreditationPrediction::forSchoolUnit($unitId, $operatorId)
+            ->where('status', 'draft')
+            ->get();
+
+        foreach ($drafts as $draft) {
+            if ($draft->isOutdatedDraft($activeRegulation, true)) {
+                $this->deletePredictionAndFiles($draft);
+            }
+        }
+    }
+
+    /**
+     * Delete a prediction record along with its stored snapshot files and synced notifications.
+     */
+    private function deletePredictionAndFiles(AccreditationPrediction $prediction): void
+    {
         $predictionId = (int) $prediction->id;
         $prediction->load('documents');
         $documentIds = $prediction->documents->pluck('id')->map(static fn ($id): int => (int) $id)->all();
@@ -837,19 +929,6 @@ class PredictionWizardController extends Controller
         });
 
         NotificationSyncService::deleteForPrediction($predictionId, $documentIds);
-
-        $fromView = (string) $request->input('from_view', '');
-        if ($fromView === 'index') {
-            return redirect()
-                ->route('operator.predictions.index')
-                ->with('success', "Draft simulasi \"{$title}\" berhasil dihapus permanen.");
-        }
-
-        $redirectParams = $fromView === 'arsip' ? ['view' => 'arsip'] : [];
-
-        return redirect()
-            ->route('operator.predictions.history', $redirectParams)
-            ->with('success', "Riwayat prediksi \"{$title}\" berhasil dihapus permanen beserta dokumen dan notifikasi terkait.");
     }
 
     /**
@@ -1012,5 +1091,139 @@ class PredictionWizardController extends Controller
         if (! $prediction->isAccessibleBy($operator)) {
             abort(403, 'Anda tidak memiliki izin mengakses riwayat prediksi milik sekolah lain.');
         }
+    }
+
+    /**
+     * Build hierarchical Drive folder tree (with nested subfolders & files) plus root files outside folders.
+     *
+     * @param  \Illuminate\Support\Collection<int, ArchiveFile>  $archiveFiles
+     * @param  list<int>  $attachedArchiveIds
+     * @return array{
+     *     folders: list<array<string, mixed>>,
+     *     root_files: \Illuminate\Support\Collection<int, ArchiveFile>
+     * }
+     */
+    private function buildDriveTree(?int $unitId, int $operatorId, \Illuminate\Support\Collection $archiveFiles, array $attachedArchiveIds): array
+    {
+        $folders = ArchiveFolder::forSchoolUnit($unitId, $operatorId)->orderBy('name')->get();
+        $foldersById = $folders->keyBy('id');
+
+        $rootFiles = $archiveFiles
+            ->filter(static fn (ArchiveFile $file): bool => $file->archive_folder_id === null || ! $foldersById->has($file->archive_folder_id))
+            ->values();
+
+        if ($folders->isEmpty()) {
+            return [
+                'folders' => [],
+                'root_files' => $rootFiles,
+            ];
+        }
+
+        $childrenByParent = $folders->groupBy(static function (ArchiveFolder $folder) use ($foldersById): int {
+            return ($folder->parent_id !== null && $foldersById->has($folder->parent_id))
+                ? (int) $folder->parent_id
+                : 0;
+        });
+
+        $filesByFolder = $archiveFiles
+            ->filter(static fn (ArchiveFile $file): bool => $file->archive_folder_id !== null && $foldersById->has($file->archive_folder_id))
+            ->groupBy('archive_folder_id');
+
+        $buildNode = function (ArchiveFolder $folder, array &$visited = []) use (&$buildNode, $childrenByParent, $filesByFolder, $attachedArchiveIds): ?array {
+            $folderId = (int) $folder->id;
+            if (isset($visited[$folderId])) {
+                return null;
+            }
+            $visited[$folderId] = true;
+
+            $directFiles = $filesByFolder->get($folderId, collect())->values();
+            $fileIds = $directFiles->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+            $searchParts = [strtolower($folder->name)];
+
+            foreach ($directFiles as $df) {
+                $searchParts[] = strtolower(trim(($df->title ?? '').' '.$df->file_name));
+            }
+
+            $childNodes = [];
+            foreach ($childrenByParent->get($folderId, collect()) as $childFolder) {
+                $childNode = $buildNode($childFolder, $visited);
+                if ($childNode !== null) {
+                    $childNodes[] = $childNode;
+                    $fileIds = array_merge($fileIds, $childNode['file_ids']);
+                    $searchParts[] = $childNode['search_text'];
+                }
+            }
+
+            $fileIds = array_values(array_unique($fileIds));
+            if ($fileIds === []) {
+                return null;
+            }
+
+            $unattachedIds = array_values(array_diff($fileIds, $attachedArchiveIds));
+
+            return [
+                'id' => $folderId,
+                'name' => $folder->name,
+                'total_files' => count($fileIds),
+                'file_ids' => $fileIds,
+                'unattached_ids' => $unattachedIds,
+                'search_text' => implode(' ', $searchParts),
+                'children' => $childNodes,
+                'files' => $directFiles,
+            ];
+        };
+
+        $rootFolderNodes = [];
+        foreach ($childrenByParent->get(0, collect()) as $rootFolder) {
+            $visited = [];
+            $node = $buildNode($rootFolder, $visited);
+            if ($node !== null) {
+                $rootFolderNodes[] = $node;
+            }
+        }
+
+        return [
+            'folders' => $rootFolderNodes,
+            'root_files' => $rootFiles,
+        ];
+    }
+
+    /**
+     * Resolve all accessible ArchiveFile IDs contained inside the selected Drive folders (including subfolders).
+     *
+     * @param  list<int>  $selectedFolderIds
+     * @return list<int>
+     */
+    private function resolveArchiveFileIdsFromFolders(array $selectedFolderIds, User $operator, ?int $unitId): array
+    {
+        foreach ($selectedFolderIds as $folderId) {
+            $folder = ArchiveFolder::findOrFail($folderId);
+            abort_unless($folder->isAccessibleBy($operator), 403);
+        }
+
+        $allFolders = ArchiveFolder::forSchoolUnit($unitId, $operator->id)->get(['id', 'parent_id']);
+        $childrenByParent = $allFolders->groupBy('parent_id');
+
+        $targetFolderIds = [];
+        $queue = $selectedFolderIds;
+
+        while ($queue !== []) {
+            $currentId = (int) array_shift($queue);
+            if (isset($targetFolderIds[$currentId])) {
+                continue;
+            }
+            $targetFolderIds[$currentId] = true;
+
+            foreach ($childrenByParent->get($currentId, collect()) as $child) {
+                $queue[] = (int) $child->id;
+            }
+        }
+
+        return ArchiveFile::forSchoolUnit($unitId, $operator->id)
+            ->whereIn('archive_folder_id', array_keys($targetFolderIds))
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values()
+            ->all();
     }
 }

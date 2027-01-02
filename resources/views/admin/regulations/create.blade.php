@@ -443,7 +443,7 @@
                             <div>
                                 <p class="font-bold text-sm sm:text-base text-[#051847]">Jenjang {{ $scope->label() }}</p>
                                 <p class="text-xs text-slate-500 mt-0.5">
-                                    {{ $scope->value === 'paud' ? 'Mencakup satuan pendidikan TPA, PAUD, dan TK' : 'Mencakup satuan pendidikan SD, SMP, dan SMA' }}
+                                    {{ $scope->value === 'paud' ? 'Mencakup satuan pendidikan TPA, KB, dan TK' : 'Mencakup satuan pendidikan SD, SMP, dan SMA' }}
                                 </p>
                             </div>
                         </label>

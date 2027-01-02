@@ -196,11 +196,11 @@
                     $compDocs = $documentsByComponent->get($comp->id, collect());
                 @endphp
                 <div class="rounded-xl border border-slate-300 overflow-hidden">
-                    <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-300 flex items-center justify-between gap-2">
-                        <h3 class="text-xs font-extrabold text-slate-900">
+                    <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-300 flex items-start justify-between gap-6">
+                        <h3 class="text-xs font-extrabold text-slate-900 max-w-[65%] leading-snug">
                             Bagian {{ $cIdx + 1 }}: {{ $comp->name }}
                         </h3>
-                        <span class="text-[11px] text-slate-600 font-semibold">
+                        <span class="text-[11px] text-slate-600 font-semibold shrink-0 whitespace-nowrap text-right">
                             {{ $comp->criteria->isEmpty() && $compDocs->isEmpty() ? 'Tanpa Kriteria' : $compDocs->count() . ' Dokumen' }}
                         </span>
                     </div>
@@ -227,17 +227,17 @@
                                         $cScore = $breakdown['criteria_scores'][$crit->id] ?? null;
                                     @endphp
                                     <tr>
-                                        <td class="py-2 px-3 font-mono font-bold text-slate-800 align-top">
+                                        <td class="py-2 px-3 font-mono font-bold text-slate-800 align-top whitespace-nowrap">
                                             {{ $crit->code ?: $crit->sort_order }}
                                         </td>
-                                        <td class="py-2 px-3 text-slate-800 align-top">{{ $crit->title }}</td>
-                                        <td class="py-2 px-3 text-center font-bold align-top">
+                                        <td class="py-2 pl-3 pr-5 text-slate-800 align-top leading-relaxed">{{ $crit->title }}</td>
+                                        <td class="py-2 px-3 text-center font-bold align-top whitespace-nowrap">
                                             {{ isset($cScore['avg_rating']) ? number_format((float) $cScore['avg_rating'], 1) : '-' }}
                                         </td>
-                                        <td class="py-2 px-3 text-center font-mono align-top">
+                                        <td class="py-2 px-3 text-center font-mono align-top whitespace-nowrap">
                                             {{ isset($cScore['weight']) ? number_format((float) $cScore['weight'], 2) : '-' }}
                                         </td>
-                                        <td class="py-2 px-3 text-right font-mono font-bold text-emerald-700 align-top">
+                                        <td class="py-2 px-3 text-right font-mono font-bold text-emerald-700 align-top whitespace-nowrap">
                                             {{ isset($cScore['weighted_contribution']) ? number_format((float) $cScore['weighted_contribution'], 1).'%' : '-' }}
                                         </td>
                                     </tr>
@@ -299,6 +299,31 @@
                             $adviceText = preg_replace_callback('/\b(\d+)\.(\d{2,})\b/', static function (array $matches): string {
                                 return number_format((float) ($matches[1] . '.' . $matches[2]), 1);
                             }, (string) ($item['advice'] ?? ''));
+                            $adviceText = preg_replace(
+                                '/Skor rata-rata butir masih\s+(\d+(?:\.\d+)?)\/4(?:\.0)?\s*\(r_ij\s*=\s*\d+(?:\.\d+)?\)/i',
+                                'Nilai kriteria ini masih rendah (rata-rata $1 dari nilai maksimal 4)',
+                                (string) $adviceText
+                            );
+                            $adviceText = preg_replace(
+                                '/Skor butir masih rendah\s*\(rata-rata\s*=\s*(\d+(?:\.\d+)?)\/4(?:\.0)?\)/i',
+                                'Nilai kriteria ini masih rendah (rata-rata $1 dari nilai maksimal 4)',
+                                (string) $adviceText
+                            );
+                            $adviceText = preg_replace(
+                                '/Skor cukup baik\s*\((?:rata-rata\s*=\s*)?(\d+(?:\.\d+)?)\/4(?:\.0)?\)/i',
+                                'Nilai kriteria ini sudah cukup baik (rata-rata $1 dari nilai maksimal 4)',
+                                (string) $adviceText
+                            );
+                            $adviceText = preg_replace(
+                                '/\(r_ij\s*=\s*(\d+(?:\.\d+)?)\)/i',
+                                isset($item['avg_rating']) ? '(rata-rata ' . number_format((float) $item['avg_rating'], 1) . ' dari nilai maksimal 4)' : '(rata-rata $1)',
+                                (string) $adviceText
+                            );
+                            $adviceText = preg_replace(
+                                '/(\d+(?:\.\d+)?)\/4\.0\b/',
+                                '$1 dari nilai maksimal 4',
+                                (string) $adviceText
+                            );
                         @endphp
                         <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
                             <div class="flex items-center gap-2 text-[11px]">

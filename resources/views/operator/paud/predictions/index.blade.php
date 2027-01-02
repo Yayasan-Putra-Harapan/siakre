@@ -87,16 +87,54 @@
                 @endforeach
             </div>
         </section>
+    @endif
 
-        <!-- Existing Unfinished Drafts -->
-        @if ($draftPredictions->isNotEmpty())
-            <div class="thunderbird-card p-5 space-y-3">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Draft Belum Selesai ({{ $draftPredictions->count() }})
-                </h3>
-                <div class="divide-y divide-slate-100">
-                    @foreach ($draftPredictions as $draft)
-                        <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <!-- Existing Unfinished Drafts -->
+    @if ($draftPredictions->isNotEmpty())
+        <div class="thunderbird-card p-5 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Draft Belum Selesai ({{ $draftPredictions->count() }})
+            </h3>
+            <div class="space-y-3">
+                @foreach ($draftPredictions as $draft)
+                    @php
+                        $isDraftOutdated = $draft->isOutdatedDraft($activeRegulation ?? null, true);
+                    @endphp
+                    @if ($isDraftOutdated)
+                        <div class="p-4 rounded-2xl border border-rose-200 bg-rose-50/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-600 text-white">
+                                        Pedoman Lama &bull; Wajib Diganti
+                                    </span>
+                                    <p class="text-sm font-extrabold text-rose-950">{{ $draft->title }}</p>
+                                </div>
+                                <p class="text-xs text-rose-800 leading-relaxed">
+                                    Draft ini masih memakai pedoman lama (<strong>{{ $draft->regulation_title_snapshot ?: 'Pedoman Sebelumnya' }}</strong>) dan belum dikirim ke Admin sehingga tidak dapat dilanjutkan.
+                                    @if ($activeRegulation)
+                                        Silakan hapus draft ini dan mulai simulasi menggunakan pedoman terbaru (<strong>{{ $activeRegulation->title }}</strong>).
+                                    @endif
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <form method="POST"
+                                      action="{{ route('operator.predictions.destroy', $draft) }}"
+                                      data-confirm="Draft &quot;{{ $draft->title }}&quot; masih menggunakan pedoman lama ({{ $draft->regulation_title_snapshot ?: 'Pedoman Lama' }}) dan belum sempat dikirim ke Admin. Hapus draft lama ini sekarang untuk mengganti ke simulasi pedoman terbaru?"
+                                      data-confirm-title="Ganti ke Pedoman Baru &amp; Hapus Draft Lama"
+                                      data-confirm-button="Ya, Hapus &amp; Ganti Pedoman Baru"
+                                      data-confirm-variant="danger">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="from_view" value="replace_outdated">
+                                    <button type="submit"
+                                            class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer shadow-2xs">
+                                        Hapus &amp; Ganti Pedoman Baru &rarr;
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @else
+                        <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div class="min-w-0 flex-1">
                                 <p class="text-sm font-bold text-slate-900">{{ $draft->title }}</p>
                                 <p class="text-xs text-slate-500 mt-0.5">
@@ -128,22 +166,22 @@
                                 </a>
                             </div>
                         </div>
-                    @endforeach
-                </div>
+                    @endif
+                @endforeach
             </div>
-        @endif
+        </div>
+    @endif
 
-        @if ($completedPredictions->isNotEmpty())
-            <div class="thunderbird-card p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3"
-                 style="background-color: {{ $opTheme['light'] }}; border-color: {{ $opTheme['soft_border'] }};">
-                <p class="text-xs sm:text-sm font-semibold" style="color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
-                    Anda sudah memiliki {{ $completedPredictions->count() }} riwayat simulasi sebelumnya.
-                </p>
-                <a href="{{ route('operator.predictions.history') }}" class="text-xs font-bold hover:underline shrink-0" style="color: {{ $opTheme['dark'] }};">
-                    Buka Riwayat &rarr;
-                </a>
-            </div>
-        @endif
+    @if ($completedPredictions->isNotEmpty())
+        <div class="thunderbird-card p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3"
+             style="background-color: {{ $opTheme['light'] }}; border-color: {{ $opTheme['soft_border'] }};">
+            <p class="text-xs sm:text-sm font-semibold" style="color: {{ $opTheme['deep'] ?? $opTheme['dark'] }};">
+                Anda sudah memiliki {{ $completedPredictions->count() }} riwayat simulasi sebelumnya.
+            </p>
+            <a href="{{ route('operator.predictions.history') }}" class="text-xs font-bold hover:underline shrink-0" style="color: {{ $opTheme['dark'] }};">
+                Buka Riwayat &rarr;
+            </a>
+        </div>
     @endif
 
 </div>

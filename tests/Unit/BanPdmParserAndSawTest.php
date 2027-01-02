@@ -522,6 +522,31 @@ class BanPdmParserAndSawTest extends TestCase
         $this->assertStringContainsString('5 poin', $recB['headline']);
         $this->assertStringNotContainsString('%', $recB['headline']);
         $this->assertStringNotContainsString('85.678', $recB['headline']);
+
+        $comp = $regulation->components()->create([
+            'code' => 'K-1',
+            'name' => 'Komponen Uji Saran',
+            'sort_order' => 1,
+        ]);
+        $crit = $comp->criteria()->create([
+            'code' => 'C7',
+            'title' => 'Pengelolaan anggaran transparan dan akuntabel',
+            'weight' => 1.0,
+            'sort_order' => 1,
+        ]);
+
+        $recWithCrit = $saw->generateRecommendations($regulation->fresh('components.criteria'), [
+            'final_score' => 62.5,
+            'predicted_grade' => ['label' => 'Tidak Terakreditasi (TT)'],
+            'criteria_scores' => [
+                $crit->id => ['avg_rating' => 2.5],
+            ],
+        ], collect([new \App\Models\AccreditationDocument(['regulation_component_id' => $comp->id])]));
+
+        $c7Advice = $recWithCrit['items'][0]['advice'] ?? '';
+        $this->assertStringContainsString('(rata-rata 2.5 dari nilai maksimal 4)', $c7Advice);
+        $this->assertStringNotContainsString('/4.0', $c7Advice);
+        $this->assertStringNotContainsString('r_ij', $c7Advice);
     }
 
     public function test_saw_matches_exact_excel_95_974_with_14_criteria_and_empty_fourth_component(): void

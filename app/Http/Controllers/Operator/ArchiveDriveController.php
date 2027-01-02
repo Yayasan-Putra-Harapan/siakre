@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -165,7 +166,7 @@ class ArchiveDriveController extends Controller
     }
 
     /**
-     * Upload a private archive file directly into the school unit's drive (preserving uploader audit trail).
+     * Upload one or many private archive files directly into the school unit's drive (preserving uploader audit trail).
      */
     public function uploadFile(Request $request): RedirectResponse
     {
@@ -177,9 +178,14 @@ class ArchiveDriveController extends Controller
             'archive_folder_id' => ['nullable', 'integer'],
             'title' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:500'],
-            'file' => ['required', 'file', 'mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,txt', 'max:20480'],
+            'files' => ['required_without:file', 'nullable', 'array', 'min:1'],
+            'files.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,txt', 'max:20480'],
+            'file' => ['required_without:files', 'nullable', 'file', 'mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,txt', 'max:20480'],
         ], [
-            'file.required' => 'Pilih file arsip yang ingin diunggah.',
+            'files.required_without' => 'Pilih minimal 1 file arsip yang ingin diunggah.',
+            'file.required_without' => 'Pilih minimal 1 file arsip yang ingin diunggah.',
+            'files.*.mimes' => 'Format file harus PDF, Office (DOC/DOCX/XLS/XLSX/PPT/PPTX), Gambar (JPG/PNG), atau TXT.',
+            'files.*.max' => 'Ukuran setiap file arsip maksimal 20 MB.',
             'file.mimes' => 'Format file harus PDF, Office (DOC/DOCX/XLS/XLSX/PPT/PPTX), Gambar (JPG/PNG), atau TXT.',
             'file.max' => 'Ukuran file arsip maksimal 20 MB.',
         ]);
@@ -190,28 +196,54 @@ class ArchiveDriveController extends Controller
             $this->ensureFolderOwner($folder, $operator);
         }
 
-        $uploadedFile = $request->file('file');
-        $storageFolder = $unit ? "drive/unit-{$unit->code}" : "drive/{$operator->id}";
-        $storedPath = $uploadedFile->store($storageFolder, 'local');
-        $originalName = $uploadedFile->getClientOriginalName();
-        $friendlyTitle = trim((string) ($validated['title'] ?? ''));
+        $uploadedFiles = array_values(array_filter(
+            $request->file('files', []) ?: ($request->hasFile('file') ? [$request->file('file')] : [])
+        ));
 
-        ArchiveFile::create([
-            'user_id' => $operator->id,
-            'school_unit_id' => $unitId,
-            'archive_folder_id' => $folderId,
-            'title' => $friendlyTitle !== '' ? $friendlyTitle : pathinfo($originalName, PATHINFO_FILENAME),
-            'description' => $validated['description'] ?? null,
-            'file_path' => $storedPath,
-            'file_name' => $originalName,
-            'file_extension' => strtolower($uploadedFile->getClientOriginalExtension()),
-            'file_size' => $uploadedFile->getSize(),
-            'mime_type' => $uploadedFile->getMimeType(),
-        ]);
+        if ($uploadedFiles === []) {
+            return back()->withErrors(['files' => 'Pilih minimal 1 file arsip yang ingin diunggah.']);
+        }
+
+        $storageFolder = $unit ? "drive/unit-{$unit->code}" : "drive/{$operator->id}";
+        $friendlyTitle = trim((string) ($validated['title'] ?? ''));
+        $isSingleFile = count($uploadedFiles) === 1;
+        $firstOriginalName = '';
+
+        DB::transaction(function () use ($uploadedFiles, $operator, $unitId, $folderId, $storageFolder, $friendlyTitle, $validated, $isSingleFile, &$firstOriginalName): void {
+            foreach ($uploadedFiles as $uploadedFile) {
+                $storedPath = $uploadedFile->store($storageFolder, 'local');
+                $originalName = $uploadedFile->getClientOriginalName();
+                if ($firstOriginalName === '') {
+                    $firstOriginalName = $originalName;
+                }
+
+                $baseName = pathinfo($originalName, PATHINFO_FILENAME) ?: $originalName;
+                $resolvedTitle = $friendlyTitle !== ''
+                    ? ($isSingleFile ? $friendlyTitle : Str::limit($friendlyTitle.' - '.$baseName, 250, ''))
+                    : $baseName;
+
+                ArchiveFile::create([
+                    'user_id' => $operator->id,
+                    'school_unit_id' => $unitId,
+                    'archive_folder_id' => $folderId,
+                    'title' => $resolvedTitle,
+                    'description' => $validated['description'] ?? null,
+                    'file_path' => $storedPath,
+                    'file_name' => $originalName,
+                    'file_extension' => strtolower($uploadedFile->getClientOriginalExtension()),
+                    'file_size' => $uploadedFile->getSize(),
+                    'mime_type' => $uploadedFile->getMimeType(),
+                ]);
+            }
+        });
+
+        $successMessage = $isSingleFile
+            ? "File arsip \"{$firstOriginalName}\" berhasil disimpan di Drive internal unit Anda."
+            : count($uploadedFiles).' file arsip berhasil disimpan sekaligus di Drive internal unit Anda.';
 
         return redirect()
             ->route('operator.drive.index', $folderId ? ['folder' => $folderId] : [])
-            ->with('success', "File arsip \"{$originalName}\" berhasil disimpan di Drive internal unit Anda.");
+            ->with('success', $successMessage);
     }
 
     /**

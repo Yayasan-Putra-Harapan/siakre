@@ -42,7 +42,7 @@
                 <div>
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#EEF4FF] text-[#2563EB] border border-[#B2CCFD]">
-                            Pedoman Aktif: PAUD (TPA, PAUD, TK)
+                            Pedoman Aktif: PAUD (TPA, KB, TK)
                         </span>
                         <span class="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full {{ $activePaud ? 'bg-emerald-600' : 'bg-slate-300' }}"></span>

@@ -96,7 +96,7 @@
                 Pilih Unit Sekolah / Jenjang <span class="text-rose-500">*</span>
             </label>
             <span class="text-[11px] text-slate-500">
-                PAUD: <strong>TPA, PAUD, TK</strong> &bull; DASMEN: <strong>SD, SMP, SMA</strong>
+                PAUD: <strong>TPA, KB, TK</strong> &bull; DASMEN: <strong>SD, SMP, SMA</strong>
             </span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

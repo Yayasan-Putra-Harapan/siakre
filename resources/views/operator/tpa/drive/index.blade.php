@@ -112,22 +112,32 @@
 
             <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1.5">
-                    Pilih File <span class="text-rose-500">*</span>
+                    Pilih File (Bisa Banyak Sekaligus) <span class="text-rose-500">*</span>
                 </label>
                 <x-shared.file-dropzone
                     input-id="drive_file_upload"
-                    name="file"
+                    name="files[]"
+                    :multiple="true"
                     accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.txt"
                     :required="true"
-                    title="Pilih file dari komputer/HP atau seret ke sini"
-                    button-label="Pilih File"
-                    subtitle="PDF, Word, Excel, PowerPoint, JPG, PNG, TXT • Maks. 20 MB"
+                    title="Pilih satu atau banyak file sekaligus, atau seret berkas ke sini"
+                    button-label="Pilih Banyak File"
+                    subtitle="PDF, Word, Excel, PowerPoint, JPG, PNG, TXT • Maks. 20 MB per file"
                     ready-title="File siap diupload"
                     :accent="$opTheme['primary']"
                     :accent-dark="$opTheme['dark']"
                     :bg-tint="$opTheme['bg_tint']"
                     :light-bg="$opTheme['light']"
                     :soft-border="$opTheme['soft_border']" />
+                @error('files')
+                    <p class="text-xs text-rose-600 font-medium mt-1">{{ $message }}</p>
+                @enderror
+                @error('files.*')
+                    <p class="text-xs text-rose-600 font-medium mt-1">{{ $message }}</p>
+                @enderror
+                @error('file')
+                    <p class="text-xs text-rose-600 font-medium mt-1">{{ $message }}</p>
+                @enderror
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">

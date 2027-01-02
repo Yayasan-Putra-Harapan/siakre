@@ -3,6 +3,8 @@
     'inputId' => 'file_dropzone_' . uniqid(),
     'accept' => '.pdf,.doc,.docx,.txt',
     'multiple' => false,
+    'allowFolder' => false,
+    'folderButtonLabel' => 'Upload 1 Folder',
     'required' => false,
     'requiredExpr' => null,
     'disabledExpr' => null,
@@ -29,6 +31,7 @@
         isDragging: false,
         errorMsg: '',
         multiple: {{ $multiple ? 'true' : 'false' }},
+        allowFolder: {{ $allowFolder ? 'true' : 'false' }},
         allowedExts: @js($allowedExts),
         _syncing: false,
 
@@ -94,6 +97,20 @@
             const ext = this.getExt(file.name).toLowerCase();
             return this.allowedExts.includes(ext);
         },
+        isIgnoredSystemFile(fileName) {
+            const base = (fileName || '').split(/[\\/]/).pop() || '';
+            const lower = base.toLowerCase();
+            return base.startsWith('.') || base.startsWith('~$') || ['thumbs.db', 'desktop.ini', '.ds_store'].includes(lower);
+        },
+        extractFolderLabel(file) {
+            const rel = file?.webkitRelativePath || file?._relativePath || '';
+            if (!rel || !rel.includes('/')) {
+                return '';
+            }
+            const parts = rel.split('/');
+            parts.pop();
+            return parts.join('/');
+        },
         syncInputFiles() {
             const input = this.$refs.fileInput;
             if (!input) {
@@ -109,7 +126,7 @@
             }
             this._syncing = false;
         },
-        ingestFiles(fileCollection, append = false) {
+        ingestFiles(fileCollection, append = false, fromFolder = false) {
             const incoming = Array.from(fileCollection || []);
             if (incoming.length === 0) {
                 return;
@@ -118,10 +135,14 @@
             const valid = [];
             const rejected = [];
             incoming.forEach(f => {
+                if (fromFolder && this.isIgnoredSystemFile(f.name)) {
+                    return;
+                }
                 if (this.isValidFile(f)) {
                     valid.push({
                         raw: f,
                         name: f.name,
+                        folder: this.extractFolderLabel(f),
                         size: this.formatSize(f.size),
                         ext: this.getExt(f.name)
                     });
@@ -130,8 +151,17 @@
                 }
             });
 
+            if (fromFolder && valid.length === 0 && rejected.length === 0) {
+                this.errorMsg = 'Folder yang dipilih kosong atau tidak memiliki berkas dokumen yang didukung.';
+                this.syncInputFiles();
+                return;
+            }
+
             if (rejected.length > 0) {
-                this.errorMsg = 'Format berkas tidak didukung (' + rejected.join(', ') + '). Gunakan format: ' + this.allowedExts.map(e => e.toUpperCase()).join(', ') + '.';
+                const previewNames = rejected.slice(0, 3).join(', ') + (rejected.length > 3 ? ', +' + (rejected.length - 3) + ' lainnya' : '');
+                this.errorMsg = fromFolder && valid.length > 0
+                    ? (valid.length + ' berkas dari folder berhasil dimuat. ' + rejected.length + ' berkas dilewati karena format tidak didukung (' + previewNames + ').')
+                    : ('Format berkas tidak didukung (' + previewNames + '). Gunakan format: ' + this.allowedExts.map(e => e.toUpperCase()).join(', ') + '.');
             } else {
                 this.errorMsg = '';
             }
@@ -144,7 +174,7 @@
             if (this.multiple) {
                 const base = append ? [...this.filesList] : [];
                 valid.forEach(item => {
-                    const exists = base.some(b => b.name === item.name && b.raw.size === item.raw.size);
+                    const exists = base.some(b => b.name === item.name && b.folder === item.folder && b.raw.size === item.raw.size);
                     if (!exists) {
                         base.push(item);
                     }
@@ -168,17 +198,86 @@
             }
             const files = event.target.files;
             if (!files || files.length === 0) {
+                this.syncInputFiles();
                 return;
             }
-            this.ingestFiles(files, this.multiple && this.filesList.length > 0);
+            this.ingestFiles(files, this.multiple && this.filesList.length > 0, false);
         },
-        handleDrop(event) {
+        handleFolderChange(event) {
+            const files = event.target.files;
+            if (!files || files.length === 0) {
+                return;
+            }
+            this.ingestFiles(files, this.multiple && this.filesList.length > 0, true);
+            event.target.value = '';
+        },
+        readEntryRecursively(entry, prefix = '') {
+            return new Promise((resolve) => {
+                if (!entry) {
+                    resolve([]);
+                    return;
+                }
+                if (entry.isFile) {
+                    entry.file((file) => {
+                        try {
+                            file._relativePath = prefix ? (prefix + '/' + file.name) : file.name;
+                        } catch (e) {}
+                        resolve([file]);
+                    }, () => resolve([]));
+                    return;
+                }
+                if (entry.isDirectory) {
+                    const reader = entry.createReader();
+                    const allEntries = [];
+                    const readBatch = () => {
+                        reader.readEntries(async (batch) => {
+                            if (!batch || batch.length === 0) {
+                                const nextPrefix = prefix ? (prefix + '/' + entry.name) : entry.name;
+                                const nested = await Promise.all(allEntries.map(child => this.readEntryRecursively(child, nextPrefix)));
+                                resolve(nested.flat());
+                            } else {
+                                allEntries.push(...batch);
+                                readBatch();
+                            }
+                        }, () => resolve([]));
+                    };
+                    readBatch();
+                    return;
+                }
+                resolve([]);
+            });
+        },
+        async handleDrop(event) {
             this.isDragging = false;
+            const dtItems = event.dataTransfer?.items;
+            if (this.multiple && dtItems && dtItems.length > 0 && typeof dtItems[0].webkitGetAsEntry === 'function') {
+                const entries = [];
+                let hasDirectory = false;
+                for (let i = 0; i < dtItems.length; i++) {
+                    const entry = dtItems[i].webkitGetAsEntry();
+                    if (entry) {
+                        if (entry.isDirectory) {
+                            hasDirectory = true;
+                        }
+                        entries.push(entry);
+                    }
+                }
+                if (hasDirectory) {
+                    const nestedFiles = await Promise.all(entries.map(entry => this.readEntryRecursively(entry)));
+                    const flatFiles = nestedFiles.flat();
+                    if (flatFiles.length > 0) {
+                        this.ingestFiles(flatFiles, this.filesList.length > 0, true);
+                    } else {
+                        this.errorMsg = 'Folder yang diseret kosong atau tidak dapat dibaca.';
+                    }
+                    return;
+                }
+            }
             const files = event.dataTransfer?.files;
             if (!files || files.length === 0) {
                 return;
             }
-            this.ingestFiles(files, this.multiple && this.filesList.length > 0);
+            this.ingestFiles(files, this.multiple && this.filesList.length > 0, false);
         },
         removeFile(index) {
             const removed = this.filesList[index];
@@ -212,6 +311,9 @@
         },
         openPicker() {
             this.$refs.fileInput?.click();
+        },
+        openFolderPicker() {
+            this.$refs.folderInput?.click();
         }
      }"
      class="space-y-2">
@@ -243,6 +345,16 @@
                @change="handleChange($event)"
                class="sr-only">
 
+        @if($allowFolder)
+            <input x-ref="folderInput"
+                   type="file"
+                   webkitdirectory
+                   directory
+                   multiple
+                   @change="handleFolderChange($event)"
+                   class="sr-only">
+        @endif
+
         <!-- STATE 1: BELUM ADA FILE -->
         <template x-if="filesList.length === 0">
             <div class="flex flex-col items-center justify-center py-2">
@@ -256,11 +368,26 @@
                 <p class="text-sm font-semibold text-slate-800"
                    x-text="isDragging ? 'Lepaskan file di sini untuk mengunggah...' : @js($title)"></p>
 
-                <div class="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:border-slate-300">
-                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                    </svg>
-                    <span>{{ $buttonLabel }}</span>
+                <div class="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                    <button type="button"
+                            @click.stop="openPicker()"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:border-slate-300 cursor-pointer">
+                        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                        </svg>
+                        <span>{{ $buttonLabel }}</span>
+                    </button>
+
+                    @if($allowFolder)
+                        <button type="button"
+                                @click.stop="openFolderPicker()"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:border-slate-300 cursor-pointer">
+                            <svg class="w-3.5 h-3.5 text-amber-500" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" />
+                            </svg>
+                            <span>{{ $folderButtonLabel }}</span>
+                        </button>
+                    @endif
                 </div>
 
                 <p class="text-xs text-slate-500 mt-2">
@@ -282,7 +409,7 @@
                 </div>
 
                 <!-- Card Daftar Berkas -->
-                <div class="mx-auto max-w-xl space-y-2 text-left">
+                <div class="mx-auto max-w-xl max-h-64 overflow-y-auto pr-1 space-y-2 text-left">
                     <template x-for="(item, idx) in filesList" :key="idx">
                         <div @click.stop
                              class="flex items-center justify-between gap-3 p-3 rounded-lg bg-white border border-slate-200 shadow-2xs">
@@ -304,11 +431,15 @@
 
                                 <div class="min-w-0 flex-1">
                                     <p class="text-xs sm:text-sm font-semibold text-slate-800 truncate" x-text="item.name"></p>
-                                    <div class="flex items-center gap-2 mt-0.5">
+                                    <div class="flex flex-wrap items-center gap-2 mt-0.5">
                                         <span class="px-1.5 py-0.2 rounded text-[10px] font-bold border"
                                               :class="extClasses(item.ext)"
                                               x-text="item.ext"></span>
                                         <span class="text-[11px] font-medium text-slate-500" x-text="item.size"></span>
+                                        <template x-if="item.folder">
+                                            <span class="px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold truncate max-w-[180px]"
+                                                  x-text="item.folder"></span>
+                                        </template>
                                     </div>
                                 </div>
                             </div>
@@ -347,13 +478,29 @@
                 </div>
 
                 <!-- Bantuan Bawah -->
-                <div class="flex flex-wrap items-center justify-center gap-3 pt-1 text-xs">
-                    <span class="text-slate-500 font-normal"
-                          x-text="isDragging ? 'Lepaskan berkas di sini...' : (multiple ? 'Klik atau seret file tambahan untuk menambahkan' : 'Klik atau seret file baru untuk mengganti')"></span>
+                <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1 text-xs">
+                    <template x-if="multiple">
+                        <button type="button"
+                                @click.stop.prevent="openPicker()"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold cursor-pointer shadow-2xs">
+                            <span>+ Tambah File</span>
+                        </button>
+                    </template>
+                    <template x-if="multiple && allowFolder">
+                        <button type="button"
+                                @click.stop.prevent="openFolderPicker()"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold cursor-pointer shadow-2xs">
+                            <span>+ Tambah Folder</span>
+                        </button>
+                    </template>
+                    <template x-if="!multiple">
+                        <span class="text-slate-500 font-normal"
+                              x-text="isDragging ? 'Lepaskan berkas di sini...' : 'Klik atau seret file baru untuk mengganti'"></span>
+                    </template>
                     <template x-if="multiple && filesList.length > 1">
                         <button type="button"
                                 @click.stop.prevent="clearAll()"
-                                class="text-rose-600 hover:underline font-semibold cursor-pointer">
+                                class="text-rose-600 hover:underline font-semibold cursor-pointer ml-1">
                             Hapus Semua
                         </button>
                     </template>

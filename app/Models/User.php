@@ -136,31 +136,34 @@ class User extends Authenticatable
 
     /**
      * Compute per-account 4-step workflow completion state for an Admin user.
+     * Steps evaluate independently so skipping Step 1 still marks Steps 2–4 as fulfilled when completed.
      *
      * @return array{1: bool, 2: bool, 3: bool, 4: bool}
      */
     public function adminWorkflowSteps(): array
     {
         $since = $this->workflowResetAt();
-        $userId = $this->id;
 
-        $step1Done = OperatorAssignment::where('assigned_by', $userId)
+        $step1Done = OperatorAssignment::where('is_active', true)
             ->when($since, static fn ($q) => $q->where('created_at', '>=', $since))
             ->exists()
-            || OperatorInvitation::where('invited_by', $userId)
+            || OperatorInvitation::query()
+                ->when($since, static fn ($q) => $q->where('created_at', '>=', $since))
+                ->exists()
+            || self::operators()
+                ->where('is_active', true)
                 ->when($since, static fn ($q) => $q->where('created_at', '>=', $since))
                 ->exists();
 
-        $step2Done = $step1Done && AssessmentRegulation::where('status', 'active')
-            ->where(static function ($q) use ($userId): void {
-                $q->where('approved_by', $userId)
-                    ->orWhere('uploaded_by', $userId);
-            })
+        $step2Done = AssessmentRegulation::where('status', 'active')
             ->when($since, static fn ($q) => $q->where('updated_at', '>=', $since))
             ->exists();
 
-        $step3Done = $step2Done && AccreditationDocument::forPrediction()
-            ->where('reviewed_by', $userId)
+        $step3Done = AccreditationDocument::forPrediction()
+            ->where(static function ($q): void {
+                $q->whereNotNull('reviewed_by')
+                    ->orWhereNotNull('reviewed_at');
+            })
             ->when($since, static fn ($q) => $q->where('reviewed_at', '>=', $since))
             ->exists();
 
@@ -175,25 +178,27 @@ class User extends Authenticatable
     }
 
     /**
-     * Compute per-account 4-step workflow completion state for an Operator user.
+     * Compute 4-step workflow completion state for an Operator user.
+     * Steps 2–4 evaluate independently of Step 1 (Drive), so uploading directly in Simulation still marks Steps 2–4 fulfilled.
      *
      * @return array{1: bool, 2: bool, 3: bool, 4: bool}
      */
     public function operatorWorkflowSteps(): array
     {
         $since = $this->workflowResetAt();
+        $unitId = $this->activeUnitId();
 
-        $step1Done = ArchiveFile::where('user_id', $this->id)
+        $step1Done = ArchiveFile::forSchoolUnit($unitId, $this->id)
             ->when($since, static fn ($q) => $q->where('created_at', '>=', $since))
             ->exists();
 
-        $step2Done = $step1Done && AccreditationPrediction::where('user_id', $this->id)
+        $step2Done = AccreditationPrediction::forSchoolUnit($unitId, $this->id)
             ->active()
             ->when($since, static fn ($q) => $q->where('created_at', '>=', $since))
             ->whereHas('documents')
             ->exists();
 
-        $step3Done = $step2Done && AccreditationPrediction::where('user_id', $this->id)
+        $step3Done = AccreditationPrediction::forSchoolUnit($unitId, $this->id)
             ->active()
             ->where('status', 'calculated')
             ->when($since, static fn ($q) => $q->where('calculated_at', '>=', $since))

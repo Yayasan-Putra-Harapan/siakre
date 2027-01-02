@@ -68,7 +68,7 @@ class SchoolUnit extends Model
     }
 
     /**
-     * Short display code aligned with BAN-PDM accreditation terminology (TPA, PAUD, TK, SD, SMP, SMA).
+     * Short display code aligned with BAN-PDM accreditation terminology (TPA, KB, TK, SD, SMP, SMA).
      * Database columns (code, master_code) remain intact for Master Data API integration.
      */
     public function displayCode(): string

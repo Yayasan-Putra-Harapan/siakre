@@ -8,6 +8,7 @@
 @endphp
 
 <header x-data="{ mobileMenu: false, userDropdown: false }"
+        @notif-opened.window="mobileMenu = false; userDropdown = false"
         class="fixed top-0 inset-x-0 z-50 w-full operator-glass-nav select-none">
     <div class="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
 
@@ -93,7 +94,7 @@
             <!-- User Profile + Logout Popover -->
             <div class="relative" @click.outside="userDropdown = false">
                 <button type="button"
-                        @click="userDropdown = !userDropdown"
+                        @click="if (!userDropdown) { $dispatch('close-popovers'); mobileMenu = false; } userDropdown = !userDropdown"
                         class="op-hover-border flex items-center gap-2 p-1.5 pr-2.5 rounded-xl border border-slate-200 bg-white transition cursor-pointer shadow-2xs">
                     <div class="w-7 h-7 rounded-lg font-bold flex items-center justify-center text-xs text-white"
                          style="background-color: {{ $opTheme['primary'] }};">
@@ -117,7 +118,7 @@
                      x-transition:leave="transition ease-in duration-100"
                      x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                      x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
-                     class="absolute right-0 mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-50 overflow-hidden"
+                     class="absolute right-0 mt-2 w-64 max-w-[calc(100vw-4.5rem)] sm:max-w-none rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-50 overflow-hidden"
                      style="display: none;">
                     <div class="px-4 py-3.5 space-y-1" style="background-color: {{ $opTheme['light'] }};">
                         <p class="text-xs font-bold text-slate-900 truncate">{{ $opName }}</p>
@@ -154,7 +155,7 @@
 
             <!-- Mobile Hamburger Toggle (< lg) -->
             <button type="button"
-                    @click="mobileMenu = !mobileMenu"
+                    @click="if (!mobileMenu) { $dispatch('close-popovers'); userDropdown = false; } mobileMenu = !mobileMenu"
                     aria-label="Buka Menu"
                     class="lg:hidden p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" x-show="!mobileMenu">

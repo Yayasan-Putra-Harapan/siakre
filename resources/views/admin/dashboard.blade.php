@@ -60,8 +60,8 @@
             'image' => asset('images/logo-paud-putra-harapan.png') . '?v=' . (@filemtime(public_path('images/logo-paud-putra-harapan.png')) ?: '2'),
         ],
         'paud' => [
-            'label' => 'Pendidikan Anak Usia Dini',
-            'desc' => 'Pendidikan Anak Usia Dini Holistik Integratif berfokus pada Tumbuh Kembang Sehat & Ceria.',
+            'label' => 'Kelompok Bermain',
+            'desc' => 'Kelompok Bermain Holistik Integratif berfokus pada Tumbuh Kembang Sehat & Ceria.',
             'image' => asset('images/logo-paud-putra-harapan.png') . '?v=' . (@filemtime(public_path('images/logo-paud-putra-harapan.png')) ?: '2'),
         ],
         'tk' => [
@@ -270,7 +270,7 @@
                     Sistem Pengarsipan &amp; <span class="adm-text-gradient">Prediksi Akreditasi</span>
                 </h1>
                 <p class="text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
-                    Kelola akun operator, pedoman BAN-PDM, dan pemeriksaan bukti akreditasi untuk 6 satuan pendidikan (TPA, PAUD, TK, SD, SMP, SMA).
+                    Kelola akun operator, pedoman BAN-PDM, dan pemeriksaan bukti akreditasi untuk 6 satuan pendidikan (TPA, KB, TK, SD, SMP, SMA).
                 </p>
             </div>
         </div>

@@ -23,7 +23,7 @@
             'img' => asset($relImg) . '?v=' . (@filemtime(public_path($relImg)) ?: '2'),
             'description' => match ($unit) {
                 Jenjang::Tpa  => 'Taman Penitipan Anak usia 0–6 tahun untuk layanan pengasuhan dan tumbuh kembang.',
-                Jenjang::Paud => 'Pendidikan Anak Usia Dini usia 2–4 tahun yang berfokus pada belajar sambil bermain.',
+                Jenjang::Paud => 'Kelompok Bermain usia 2–4 tahun yang berfokus pada belajar sambil bermain.',
                 Jenjang::Tk   => 'Taman Kanak-Kanak usia 4–6 tahun sebagai jenjang persiapan sebelum masuk SD.',
                 Jenjang::Sd   => 'Sekolah Dasar selama 6 tahun untuk membangun fondasi ilmu dasar dan karakter.',
                 Jenjang::Smp  => 'Sekolah Menengah Pertama selama 3 tahun untuk pengembangan akademik dan minat siswa.',

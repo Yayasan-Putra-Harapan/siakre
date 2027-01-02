@@ -26,9 +26,11 @@
     $linkColor = $unitTheme ? ($unitTheme['dark'] ?? $accentPrimary) : '#1B4CB8';
 @endphp
 
-<div class="relative" x-data="{ openNotif: false, filterTab: 'all' }">
+<div class="sm:relative"
+     x-data="{ openNotif: false, filterTab: 'all' }"
+     @close-popovers.window="openNotif = false">
     <button type="button"
-            @click="openNotif = !openNotif"
+            @click="if (!openNotif) { $dispatch('notif-opened'); } openNotif = !openNotif"
             aria-label="Notifikasi"
             class="relative p-2 rounded-xl bg-white border text-slate-700 shadow-2xs transition cursor-pointer hover:opacity-90"
             style="border-color: {{ $unitTheme ? $accentBorder : '#C9DCFE' }};">
@@ -51,7 +53,7 @@
          x-transition:leave="transition ease-in duration-100"
          x-transition:leave-start="opacity-100 scale-100 translate-y-0"
          x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
-         class="absolute right-0 mt-2 w-80 sm:w-[420px] rounded-2xl bg-white border shadow-2xl z-50 overflow-hidden"
+         class="absolute inset-x-3 top-[4.25rem] sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[420px] rounded-2xl bg-white border shadow-2xl z-50 overflow-hidden"
          style="display: none; border-color: {{ $unitTheme ? $accentBorder : '#C9DCFE' }};">
 
         <!-- Header with Filter Tabs (Semua vs Belum Dibaca) -->
@@ -94,7 +96,7 @@
         </div>
 
         <!-- Notification List (Sorted Newest to Oldest) -->
-        <div class="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+        <div class="divide-y divide-slate-100 max-h-[68vh] sm:max-h-96 overflow-y-auto overscroll-contain">
             @forelse ($recentNotifications as $notif)
                 @php
                     $data = $notif->data ?? [];
@@ -153,7 +155,7 @@
                                 <!-- Direct Destination Badge & Link -->
                                 @if ($hasSpecificTarget)
                                     <div class="pt-1.5 flex items-center justify-between gap-2 border-t border-slate-100">
-                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white border text-slate-700 truncate max-w-[260px]"
+                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white border text-slate-700 min-w-0 max-w-[65%] sm:max-w-[260px]"
                                               style="border-color: {{ $unitTheme ? $accentBorder : '#C9DCFE' }};">
                                             <svg class="w-3 h-3 shrink-0" style="color: {{ $linkColor }};" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />

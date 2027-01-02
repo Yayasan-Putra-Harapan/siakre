@@ -29,7 +29,7 @@ class ExampleTest extends TestCase
                 ->assertSee('Pedoman BAN-PDM')
                 ->assertSee('Simulasi &amp; Riwayat Prediksi', false)
                 ->assertSee('TPA Putra Harapan')
-                ->assertSee('PAUD Putra Harapan')
+                ->assertSee('KB Putra Harapan')
                 ->assertSee('TK Putra Harapan')
                 ->assertSee('SD Putra Harapan')
                 ->assertSee('SMP Putra Harapan')

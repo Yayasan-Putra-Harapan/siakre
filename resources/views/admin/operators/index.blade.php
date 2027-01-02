@@ -65,9 +65,9 @@
 
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
                 @if ($mdmEnabled ?? false)
-                    Kelola penugasan Operator SISPENA dari akun pegawai aktif Master Data Yayasan untuk 6 satuan pendidikan terakreditasi (TPA, PAUD, TK, SD, SMP, SMA).
+                    Kelola penugasan Operator SISPENA dari akun pegawai aktif Master Data Yayasan untuk 6 satuan pendidikan terakreditasi (TPA, KB, TK, SD, SMP, SMA).
                 @else
-                    Kelola delegasi penanggung jawab akreditasi untuk 6 satuan pendidikan Yayasan Putra Harapan (TPA, PAUD, TK, SD, SMP, SMA). Gunakan <strong>Serah Terima PJ</strong> bila terjadi pergantian operator agar berkas unit tetap aman.
+                    Kelola delegasi penanggung jawab akreditasi untuk 6 satuan pendidikan Yayasan Putra Harapan (TPA, KB, TK, SD, SMP, SMA). Gunakan <strong>Serah Terima PJ</strong> bila terjadi pergantian operator agar berkas unit tetap aman.
                 @endif
             </p>
         </div>

@@ -150,19 +150,24 @@
                 @foreach ($predictions as $pred)
                     @php
                         $syncBadge = $pred->adminSyncBadge();
+                        $isOutdatedDraft = $pred->isOutdatedDraft($activeRegulation ?? null, array_key_exists('activeRegulation', get_defined_vars()));
                         $modalPayload = \Illuminate\Support\Js::from([
                             'title' => $pred->title,
                             'archiveUrl' => route('operator.predictions.archive', $pred),
                             'destroyUrl' => route('operator.predictions.destroy', $pred),
-                            'initialStage' => $isArchiveView ? 'confirm_delete' : 'choice',
+                            'initialStage' => ($isArchiveView || $isOutdatedDraft) ? 'confirm_delete' : 'choice',
                         ]);
                     @endphp
-                    <div class="op-hover-row p-5 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="{{ $isOutdatedDraft ? 'bg-rose-50/70' : 'op-hover-row' }} p-5 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div class="min-w-0 flex-1 space-y-2">
                             <div class="flex flex-wrap items-center gap-2">
                                 @if ($pred->status === 'calculated')
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border {{ $pred->gradeBadgeClasses() }}">
                                         {{ $pred->predicted_grade }} ({{ round((float) $pred->final_score) }})
+                                    </span>
+                                @elseif ($isOutdatedDraft)
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-600 text-white">
+                                        Draft Pedoman Lama &bull; Wajib Diganti
                                     </span>
                                 @else
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border"
@@ -187,7 +192,7 @@
                             </div>
 
                             <div>
-                                <h3 class="text-base font-extrabold text-slate-900">
+                                <h3 class="text-base font-extrabold {{ $isOutdatedDraft ? 'text-rose-950' : 'text-slate-900' }}">
                                     {{ $pred->title }}
                                 </h3>
                                 <p class="text-xs text-slate-500 mt-0.5">
@@ -202,7 +207,12 @@
                                 </p>
                             </div>
 
-                            @if ($pred->revision_docs_count > 0)
+                            @if ($isOutdatedDraft)
+                                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold"
+                                     style="background-color: #FFF0F0; border-color: #FFC1C1; color: #900C0C;">
+                                    <span>Draft ini masih memakai pedoman lama dan tidak dapat dilanjutkan. Hapus draft ini lalu mulai simulasi dengan pedoman terbaru.</span>
+                                </div>
+                            @elseif ($pred->revision_docs_count > 0)
                                 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold"
                                      style="background-color: #FFF0F0; border-color: #FFC1C1; color: #900C0C;">
                                     <span>{{ $pred->revision_docs_count }} dokumen perlu perbaikan sesuai catatan Admin.</span>
@@ -223,6 +233,21 @@
                                         Perbaiki
                                     </a>
                                 @endif
+                            @elseif ($isOutdatedDraft)
+                                <form method="POST"
+                                      action="{{ route('operator.predictions.destroy', $pred) }}"
+                                      data-confirm="Draft &quot;{{ $pred->title }}&quot; masih menggunakan pedoman lama ({{ $pred->regulation_title_snapshot ?: 'Pedoman Lama' }}) dan belum dikirim ke Admin. Hapus draft lama ini sekarang untuk mengganti ke simulasi pedoman terbaru?"
+                                      data-confirm-title="Ganti ke Pedoman Baru &amp; Hapus Draft Lama"
+                                      data-confirm-button="Ya, Hapus &amp; Ganti Pedoman Baru"
+                                      data-confirm-variant="danger">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="from_view" value="replace_outdated">
+                                    <button type="submit"
+                                            class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer shadow-2xs">
+                                        Hapus &amp; Ganti Pedoman Baru &rarr;
+                                    </button>
+                                </form>
                             @else
                                 <a href="{{ $pred->current_step === 'questions'
                                         ? route('operator.predictions.questions', ['prediction' => $pred, 'component' => $pred->current_component_order])
